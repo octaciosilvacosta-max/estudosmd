@@ -67,10 +67,16 @@ jobs:
         if: env.KEYSTORE_B64 != ''
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/estudosmd.keystore"
-          npx cap build android --androidreleasetype APK \
-            --keystorepath "$RUNNER_TEMP/estudosmd.keystore" --keystorealias estudosmd \
-            --keystorepass "$KEYSTORE_PASS" --keystorealiaspass "$KEYSTORE_PASS"
-          cp "$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)" "EstudosMD-$VERSION-android.apk"
+          cd android && ./gradlew assembleRelease && cd ..
+          # Android 11+ exige o APK alinhado (zipalign) ANTES de assinar com apksigner
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          UNSIGNED=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          "$BT/zipalign" -p -f 4 "$UNSIGNED" "$RUNNER_TEMP/alinhado.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/estudosmd.keystore" --ks-key-alias estudosmd \
+            --ks-pass env:KEYSTORE_PASS --key-pass env:KEYSTORE_PASS \
+            --out "EstudosMD-$VERSION-android.apk" "$RUNNER_TEMP/alinhado.apk"
+          "$BT/zipalign" -c -p 4 "EstudosMD-$VERSION-android.apk"
+          "$BT/apksigner" verify --print-certs "EstudosMD-$VERSION-android.apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
       - name: Compilar APK de teste (sem chave do projeto)
         if: env.KEYSTORE_B64 == ''
         run: |

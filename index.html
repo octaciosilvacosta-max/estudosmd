@@ -276,6 +276,36 @@
   .graph-ctl input[type=search] { font-size: 13px; }
   .toast { position: fixed; bottom: 40px; right: 16px; background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 8px 14px; border-radius: 8px; font-size: 13px; z-index: 70; }
 
+  /* ===== Grafo: Cérebro / Galáxias ===== */
+  #view-graph { position: relative; background: #050812; color: #cfd8ea; }
+  #view-graph[data-mode=classic] { background: var(--main); color: var(--ink); }
+  #graph { flex: 1; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  .gbar { position: absolute; top: 10px; left: 10px; right: 230px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .gbar button, .gbar input { background: rgba(12,18,34,.85); border: 1px solid #27324b; color: #cfd8ea; border-radius: 7px; padding: 5px 11px; font-size: 13px; }
+  .gbar button:hover { border-color: #3d4c70; }
+  .gbar button.on { border-color: #2ee6c5; color: #2ee6c5; box-shadow: 0 0 8px rgba(46,230,197,.25); }
+  .gbar input { width: 190px; }
+  .gseg { display: flex; }
+  .gseg button { border-radius: 0; margin-left: -1px; }
+  .gseg button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+  .gseg button:last-child { border-radius: 0 7px 7px 0; }
+  .gopts { display: none; gap: 6px; }
+  #view-graph[data-mode=brain] .gopts[data-for=brain], #view-graph[data-mode=galaxy] .gopts[data-for=galaxy] { display: flex; }
+  #view-graph[data-mode=classic] .gbar button, #view-graph[data-mode=classic] .gbar input, #view-graph[data-mode=classic] .glegend { background: var(--bg); border-color: var(--line); color: var(--ink); }
+  #view-graph[data-mode=classic] .gbar button.on { border-color: var(--accent); color: var(--accent); box-shadow: none; }
+  .gstats { position: absolute; top: 15px; right: 14px; font-size: 12px; color: #8a96b2; }
+  .glegend { position: absolute; left: 10px; bottom: 10px; background: rgba(12,18,34,.85); border: 1px solid #27324b; border-radius: 8px; padding: 5px; font-size: 12px; max-height: 42%; overflow: auto; min-width: 150px; }
+  .glegend div { display: flex; align-items: center; gap: 7px; padding: 2px 6px; cursor: pointer; border-radius: 4px; }
+  .glegend div:hover { background: rgba(255,255,255,.06); }
+  .glegend div.off { opacity: .35; }
+  .glegend .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .glegend .n { margin-left: auto; padding-left: 12px; color: #6c7894; }
+  .ghint { position: absolute; right: 12px; bottom: 8px; font-size: 11px; color: #56617c; }
+  @media (max-width: 800px) {
+    .gbar { right: 10px; } .gbar input { width: 130px; } .gstats { top: auto; bottom: 12px; right: 10px; } .ghint { display: none; }
+    .glegend { max-height: 30%; min-width: 120px; }
+  }
+
   #menuBtn { display: none; }
   #installBtn { display: none; }
   body.can-install #installBtn { display: inline-block; }
@@ -430,15 +460,18 @@
       As revisões seguem repetição espaçada (1, 2, 4, 8, 16, 32 dias).</p>
   </section>
 
-  <section class="view" id="view-graph">
+  <section class="view" id="view-graph" data-mode="brain">
     <canvas id="graph"></canvas>
-    <div class="graph-ctl">
-      <input type="search" id="gFilter" placeholder="Filtrar notas…">
-      <label><input type="checkbox" id="gTags"> Mostrar tags</label>
-      <label><input type="checkbox" id="gOrphans" checked> Notas sem links</label>
-      <label><input type="checkbox" id="gGhost" checked> Links para notas inexistentes</label>
-      <button id="gFit">Centralizar</button>
+    <div class="gbar">
+      <div class="gseg"><button data-gm="brain">🧠 Cérebro</button><button data-gm="galaxy">🌌 Galáxias</button><button data-gm="classic">◦ Clássico</button></div>
+      <span class="gopts" data-for="brain"><button id="gSpin">⟳ Girar</button><button id="gGrow">🌱 Neurogênese</button><button id="gFire">⚡ Disparar</button><button id="gLabels">🏷 Rótulos</button></span>
+      <span class="gopts" data-for="galaxy"><button id="gOrbit">Pausar órbitas</button><button id="gGal">🪐 Galáxias</button><button id="gUnion">🔗 Modo União</button></span>
+      <button id="gFit">◎ Ver tudo</button>
+      <input type="search" id="gFilter" placeholder="Buscar…">
     </div>
+    <div class="gstats" id="gStats"></div>
+    <div class="glegend" id="gLegend"></div>
+    <div class="ghint" id="gHint"></div>
   </section>
 
   <section class="view" id="view-stats"></section>
@@ -1418,121 +1451,420 @@ document.addEventListener('keydown', e => {
   else if (k === 'f' && e.shiftKey) { e.preventDefault(); searchFor(''); }
 });
 
-/* ================= Grafo ================= */
-const G = { nodes: [], links: [], k: 1, tx: 0, ty: 0, alpha: 1, running: false, hover: null, drag: null, fitted: false };
+/* ================= Grafo: Cérebro 3D, Galáxias e Clássico ================= */
+const GPAL = ['#2ee6c5', '#5b8cff', '#b47cff', '#ff5fa2', '#ffad4d', '#3fd0ff', '#ffe14d', '#ff6b5b', '#7cff6b', '#c7b8ff'];
+const GTYPES = ['Espiral', 'Espiral barrada', 'Elíptica', 'Lenticular', 'Nebulosa', 'Irregular'];
+const G = {
+  mode: db.graphMode || 'brain', running: false, nodes: [], links: [], subjects: [], gals: [], adj: new Map(),
+  k: 1, tx: 0, ty: 0, yaw: 0.4, pitch: 0.12, spin: true, labels: true, orbits: true, galLabels: true, union: false,
+  hover: null, hidden: new Set(), search: '', pulses: [], born: 0, rank: new Map(), top: new Set(),
+  orbitT: 0, last: 0, alpha: 1, cloud: null, stars: null, fitted: {}, lastAmbient: 0,
+};
 const cv = $('#graph'), cx = cv.getContext('2d');
+const hnum = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const rgbOf = h => { const n = parseInt(h.slice(1), 16); return `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`; };
+const gauss = r => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283 * v); };
+
 function buildGraph() {
-  const showTags = $('#gTags').checked, showOrph = $('#gOrphans').checked, showGhost = $('#gGhost').checked;
-  const filt = $('#gFilter').value.trim().toLowerCase();
-  const old = new Map(G.nodes.map(n => [n.id, n])), idx = new Map(), nodes = [], links = [], seen = new Set();
-  const add = (id, label, type, noteId) => {
-    if (idx.has(id)) return idx.get(id);
-    const o = old.get(id), a = Math.random() * 6.28, r = 60 + Math.random() * 200;
-    const n = { id, label, type, noteId, x: o ? o.x : Math.cos(a) * r, y: o ? o.y : Math.sin(a) * r, vx: 0, vy: 0, deg: 0 };
-    idx.set(id, n); nodes.push(n); return n;
-  };
-  const visible = db.notes.filter(n => !filt || (n.title + ' ' + n.subject + ' ' + n.content).toLowerCase().includes(filt));
-  visible.forEach(n => add(n.id, n.title || 'Sem título', 'note', n.id));
-  const link = (a, b) => { const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; if (a === b || seen.has(key)) return; seen.add(key); links.push({ s: a, t: b }); a.deg++; b.deg++; };
-  visible.forEach(n => {
-    const me = idx.get(n.id);
-    wikiTargets(n.content).forEach(t => {
-      const m = findNote(t);
-      if (m) { if (idx.has(m.id)) link(me, idx.get(m.id)); }
-      else if (showGhost) link(me, add('?' + t.toLowerCase(), t, 'ghost'));
-    });
-    if (showTags) tagsOf(n.content).forEach(t => link(me, add('#' + t.toLowerCase(), '#' + t, 'tag')));
+  const cnt = {};
+  db.notes.forEach(n => { const s = n.subject || 'Sem matéria'; cnt[s] = (cnt[s] || 0) + 1; });
+  G.subjects = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b, 'pt'))
+    .map((name, i) => ({ name, count: cnt[name], color: GPAL[i % GPAL.length], rgb: rgbOf(GPAL[i % GPAL.length]) }));
+  const S = new Map(G.subjects.map(s => [s.name, s]));
+  const N = G.subjects.length;
+  G.subjects.forEach((s, i) => { // âncoras 3D de cada matéria (distribuídas numa esfera achatada)
+    const y = N > 1 ? 1 - (i + .5) / N * 2 : 0, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+    const f = N > 1 ? 1 : 0; s.ax = Math.cos(th) * r * 150 * f; s.ay = y * 105 * f; s.az = Math.sin(th) * r * 110 * f;
   });
-  G.nodes = showOrph ? nodes : nodes.filter(n => n.deg > 0 || n.noteId === db.current);
-  const keep = new Set(G.nodes); G.links = links.filter(l => keep.has(l.s) && keep.has(l.t));
-  G.alpha = 1;
+  const old = new Map(G.nodes.map(n => [n.id, n])), idx = new Map(), nodes = [];
+  db.notes.forEach(n => {
+    const subj = S.get(n.subject || 'Sem matéria'), r = rng(hnum(n.id));
+    const node = old.get(n.id) || { x: subj.ax + (r() - .5) * 120, y: subj.ay + (r() - .5) * 120, z: subj.az + (r() - .5) * 120, vx: 0, vy: 0, vz: 0, flash: 0 };
+    Object.assign(node, { id: n.id, label: n.title || 'Sem título', subj, deg: 0, phase: r() * 6.283 });
+    idx.set(n.id, node); nodes.push(node);
+  });
+  const links = [], seen = new Set();
+  G.adj = new Map(nodes.map(n => [n, []]));
+  db.notes.forEach(n => wikiTargets(n.content).forEach(t => {
+    const m = findNote(t); if (!m || m.id === n.id) return;
+    const a = idx.get(n.id), b = idx.get(m.id), key = a.id < b.id ? a.id + b.id : b.id + a.id;
+    if (seen.has(key)) return; seen.add(key);
+    const l = { s: a, t: b, cross: a.subj !== b.subj, bend: rng(hnum(key))() - .5 };
+    links.push(l); a.deg++; b.deg++; G.adj.get(a).push({ l, o: b }); G.adj.get(b).push({ l, o: a });
+  }));
+  G.nodes = nodes; G.links = links; G.alpha = 1; G.pulses = [];
+  G.top = new Set(nodes.filter(n => n.deg > 0).sort((a, b) => b.deg - a.deg).slice(0, 8));
+  // ordem de "nascimento" (neurogênese): busca em largura a partir dos centros
+  G.rank = new Map(); let k = 0;
+  [...nodes].sort((a, b) => b.deg - a.deg).forEach(st => {
+    if (G.rank.has(st)) return; const q = [st]; G.rank.set(st, k++);
+    while (q.length) { const c = q.shift(); G.adj.get(c).forEach(({ o }) => { if (!G.rank.has(o)) { G.rank.set(o, k++); q.push(o); } }); }
+  });
+  if (!G.cloud) makeCloud();
+  layoutGalaxies();
+  drawLegend(); drawStats();
 }
-function startGraph() { buildGraph(); if (!G.fitted) { setTimeout(fitGraph, 400); G.fitted = true; } if (!G.running) { G.running = true; requestAnimationFrame(tickGraph); } }
-function fitGraph() {
-  if (!G.nodes.length) return;
-  const xs = G.nodes.map(n => n.x), ys = G.nodes.map(n => n.y);
-  const w = cv.clientWidth, h = cv.clientHeight, bw = Math.max(...xs) - Math.min(...xs) + 120, bh = Math.max(...ys) - Math.min(...ys) + 120;
-  G.k = Math.max(.2, Math.min(2.2, Math.min(w / bw, h / bh)));
-  G.tx = -((Math.max(...xs) + Math.min(...xs)) / 2) * G.k; G.ty = -((Math.max(...ys) + Math.min(...ys)) / 2) * G.k;
-}
-function stepGraph() {
-  const N = G.nodes, a = G.alpha; if (a < 0.003) return;
-  for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
-    const p = N[i], q = N[j]; let dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
-    if (d2 < 1) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 1; }
-    if (d2 > 250000) continue;
-    const f = 1800 / d2 * a, d = Math.sqrt(d2);
-    p.vx -= dx / d * f; p.vy -= dy / d * f; q.vx += dx / d * f; q.vy += dy / d * f;
+
+function makeCloud() { // nuvem de pontos em forma de cérebro (dois hemisférios + tronco)
+  const r = rng(7), pts = [];
+  for (let i = 0; i < 2200; i++) {
+    const side = i % 2 ? 1 : -1;
+    let ux = gauss(r), uy = gauss(r), uz = gauss(r); const d = Math.hypot(ux, uy, uz) || 1; ux /= d; uy /= d; uz /= d;
+    const rr = .78 + .22 * r();
+    const x = side * .52 + ux * .6 * rr, y = uy * .72 * rr - .05, z = uz * .88 * rr;
+    if (side * x < .05) continue;
+    pts.push({ x: x * 200, y: y * 200, z: z * 200, a: .15 + r() * .45 });
   }
-  G.links.forEach(l => {
-    const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 80) * 0.03 * a;
-    l.s.vx += dx / d * f; l.s.vy += dy / d * f; l.t.vx -= dx / d * f; l.t.vy -= dy / d * f;
-  });
-  N.forEach(n => {
-    n.vx -= n.x * 0.004 * a; n.vy -= n.y * 0.004 * a;
-    if (n === G.drag) { n.vx = n.vy = 0; return; }
-    n.vx *= .82; n.vy *= .82; n.x += n.vx; n.y += n.vy;
-  });
-  G.alpha *= 0.985;
+  for (let i = 0; i < 160; i++) pts.push({ x: gauss(r) * 9, y: 120 + r() * 70, z: -20 + gauss(r) * 12, a: .15 + r() * .3 });
+  G.cloud = pts;
+  const st = [], r2 = rng(99);
+  for (let i = 0; i < 420; i++) st.push({ x: r2(), y: r2(), s: r2() * 1.3 + .2, p: r2() * 6.28 });
+  G.stars = st;
 }
-function drawGraph() {
-  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
-  const css = getComputedStyle(document.body), col = v => css.getPropertyValue(v).trim();
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
-  cx.translate(w / 2 + G.tx, h / 2 + G.ty); cx.scale(G.k, G.k);
-  const hv = G.hover, near = new Set();
-  if (hv) { near.add(hv); G.links.forEach(l => { if (l.s === hv) near.add(l.t); if (l.t === hv) near.add(l.s); }); }
-  cx.lineWidth = 1 / G.k * 1.2;
-  G.links.forEach(l => {
-    const on = hv && (l.s === hv || l.t === hv);
-    cx.strokeStyle = on ? col('--accent') : col('--line'); cx.globalAlpha = hv && !on ? .35 : 1;
-    cx.beginPath(); cx.moveTo(l.s.x, l.s.y); cx.lineTo(l.t.x, l.t.y); cx.stroke();
+
+function layoutGalaxies() {
+  const gals = G.subjects.map((s, i) => {
+    const r = rng(hnum(s.name)), type = GTYPES[hnum(s.name) % GTYPES.length];
+    return { s, type, R: 55 + Math.sqrt(s.count) * 24, tilt: type === 'Lenticular' ? .32 : .5 + r() * .3, rot: r() * 3.14, dir: r() < .5 ? 1 : -1, x: 0, y: 0, nodes: [], dust: [], puffs: [] };
   });
-  G.nodes.forEach(n => {
-    const r = 4 + Math.sqrt(n.deg) * 2.2, current = n.noteId && n.noteId === db.current;
-    cx.globalAlpha = hv && !near.has(n) ? .3 : 1;
-    cx.fillStyle = current || n === hv ? col('--accent') : n.type === 'tag' ? '#3fb66b' : n.type === 'ghost' ? col('--faint') : col('--muted');
-    cx.beginPath(); cx.arc(n.x, n.y, r, 0, 6.283); cx.fill();
-    if (G.k > .55 || near.has(n) || current) {
-      cx.fillStyle = col('--ink'); cx.font = `${12 / Math.max(G.k, .8)}px ${col('--font') || 'sans-serif'}`; cx.textAlign = 'center';
-      cx.fillText(n.label.length > 32 ? n.label.slice(0, 30) + '…' : n.label, n.x, n.y + r + 13 / Math.max(G.k, .8));
+  gals.forEach((g, i) => { const a = i * 2.4, rad = i ? 240 * Math.sqrt(i) : 0; g.x = Math.cos(a) * rad; g.y = Math.sin(a) * rad; });
+  const byS = new Map(gals.map(g => [g.s, g])), pair = new Map();
+  G.links.forEach(l => { if (l.cross) { const a = byS.get(l.s.subj), b = byS.get(l.t.subj), k = [a, b]; const key = gals.indexOf(a) + '-' + gals.indexOf(b); pair.set(key, { a, b, n: (pair.get(key) || { n: 0 }).n + 1 }); } });
+  for (let it = 0; it < 400; it++) {
+    for (let i = 0; i < gals.length; i++) for (let j = i + 1; j < gals.length; j++) {
+      const p = gals[i], q = gals[j], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, min = p.R + q.R + 110;
+      if (d < min) { const f = (min - d) * .5 / d; p.x -= dx * f; p.y -= dy * f; q.x += dx * f; q.y += dy * f; }
+    }
+    pair.forEach(({ a, b, n }) => { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, min = a.R + b.R + 110; if (d > min) { const f = Math.min(.02, .002 * n) * (d - min) / d; a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f; } });
+    gals.forEach(g => { g.x *= .995; g.y *= .995; });
+  }
+  G.unions = [...pair.values()];
+  G.nodes.forEach(n => byS.get(n.subj).nodes.push(n));
+  gals.forEach(g => {
+    const list = g.nodes.sort((a, b) => b.deg - a.deg), n = list.length, K = Math.max(1, Math.ceil(Math.sqrt(n / 2)));
+    g.rings = Array.from({ length: K }, (_, k) => g.R * (K === 1 ? .55 : .28 + .72 * k / (K - 1)));
+    const per = Array(K).fill(0), pos = [];
+    list.forEach((nd, i) => { const ring = Math.min(K - 1, Math.floor(K * Math.sqrt(i / n))); pos.push(ring); per[ring]++; });
+    const seenR = Array(K).fill(0), r = rng(hnum(g.s.name) + 1);
+    list.forEach((nd, i) => {
+      const ring = pos[i]; nd.gal = g; nd.rr = g.rings[ring];
+      nd.a0 = 6.283 * seenR[ring]++ / per[ring] + ring * .7 + (r() - .5) * .3;
+      nd.w = g.dir * .45 / Math.sqrt(nd.rr / 30);
+    });
+    // poeira estelar de acordo com o tipo da galáxia
+    const R = g.R, d = g.dust, add = (x, y, s = 1) => d.push({ x, y, s, a: .25 + r() * .55 });
+    if (g.type === 'Espiral' || g.type === 'Espiral barrada') {
+      const r0 = g.type === 'Espiral barrada' ? .35 : .08;
+      if (r0 > .1) for (let i = 0; i < 70; i++) add((r() * 2 - 1) * R * .38, gauss(r) * R * .035);
+      for (let arm = 0; arm < 2; arm++) for (let i = 0; i < 170; i++) {
+        const t = i / 170, th = t * 3.4 + arm * Math.PI, rad = R * (r0 + (1.05 - r0) * t);
+        add(Math.cos(th) * rad + gauss(r) * R * .05, Math.sin(th) * rad + gauss(r) * R * .05, 1 - t * .5);
+      }
+    } else if (g.type === 'Elíptica' || g.type === 'Lenticular') {
+      for (let i = 0; i < 260; i++) add(gauss(r) * R * .38, gauss(r) * R * .38);
+    } else if (g.type === 'Nebulosa') {
+      for (let i = 0; i < 9; i++) g.puffs.push({ x: gauss(r) * R * .4, y: gauss(r) * R * .4, r: R * (.3 + r() * .45), h: GPAL[(hnum(g.s.name) + i) % GPAL.length] });
+      for (let i = 0; i < 120; i++) add(gauss(r) * R * .5, gauss(r) * R * .5);
+    } else {
+      for (let c = 0; c < 5; c++) { const cxx = gauss(r) * R * .45, cyy = gauss(r) * R * .45; for (let i = 0; i < 40; i++) add(cxx + gauss(r) * R * .12, cyy + gauss(r) * R * .12); }
     }
   });
-  cx.globalAlpha = 1;
+  G.gals = gals;
 }
-function tickGraph() { if (!G.running) return; stepGraph(); drawGraph(); requestAnimationFrame(tickGraph); }
-const toWorld = (px, py) => { const r = cv.getBoundingClientRect(); return { x: (px - r.left - r.width / 2 - G.tx) / G.k, y: (py - r.top - r.height / 2 - G.ty) / G.k }; };
-const nodeAt = (px, py) => { const p = toWorld(px, py); let best = null, bd = 1e9; G.nodes.forEach(n => { const d = Math.hypot(n.x - p.x, n.y - p.y), r = 4 + Math.sqrt(n.deg) * 2.2 + 6 / G.k; if (d < r && d < bd) { bd = d; best = n; } }); return best; };
-let gp = null;
+
+/* ---------- simulação (Cérebro e Clássico) ---------- */
+function stepForces() {
+  const N = G.nodes, a = G.alpha; if (a < .004) return;
+  for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
+    const p = N[i], q = N[j]; let dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > 90000) continue; if (d2 < 4) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 4; }
+    const d = Math.sqrt(d2), f = 700 / d2 * a;
+    p.vx -= dx / d * f; p.vy -= dy / d * f; p.vz -= dz / d * f; q.vx += dx / d * f; q.vy += dy / d * f; q.vz += dz / d * f;
+  }
+  G.links.forEach(l => {
+    const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, dz = l.t.z - l.s.z, d = Math.hypot(dx, dy, dz) || 1, f = (d - (l.cross ? 90 : 38)) * .025 * a;
+    l.s.vx += dx / d * f; l.s.vy += dy / d * f; l.s.vz += dz / d * f; l.t.vx -= dx / d * f; l.t.vy -= dy / d * f; l.t.vz -= dz / d * f;
+  });
+  N.forEach(n => {
+    const s = n.subj; n.vx += (s.ax - n.x) * .012 * a; n.vy += (s.ay - n.y) * .012 * a; n.vz += (s.az - n.z) * .012 * a;
+    n.vx *= .82; n.vy *= .82; n.vz *= .82; n.x += n.vx; n.y += n.vy; n.z += n.vz;
+  });
+  G.alpha *= .99;
+}
+function proj(p) { // rotação 3D + perspectiva → tela
+  const cy = Math.cos(G.yaw), sy = Math.sin(G.yaw), cp = Math.cos(G.pitch), sp = Math.sin(G.pitch);
+  const x1 = p.x * cy + p.z * sy, z1 = -p.x * sy + p.z * cy, y1 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp;
+  const s = 700 / (700 + z2);
+  return { x: cv.clientWidth / 2 + G.tx + x1 * s * G.k, y: cv.clientHeight / 2 + G.ty + y1 * s * G.k, s, z: z2 };
+}
+const flat = p => ({ x: cv.clientWidth / 2 + G.tx + p.x * G.k, y: cv.clientHeight / 2 + G.ty + p.y * G.k, s: 1, z: 0 });
+function planetWorld(n) {
+  const g = n.gal, ang = n.a0 + G.orbitT * n.w, ex = Math.cos(ang) * n.rr, ey = Math.sin(ang) * n.rr * g.tilt;
+  return { x: g.x + ex * Math.cos(g.rot) - ey * Math.sin(g.rot), y: g.y + ex * Math.sin(g.rot) + ey * Math.cos(g.rot) };
+}
+function galLocal(g, x, y, spin) {
+  const a = g.rot + spin, ey = y * g.tilt;
+  return flat({ x: g.x + x * Math.cos(a) - ey * Math.sin(a), y: g.y + x * Math.sin(a) + ey * Math.cos(a) });
+}
+
+/* ---------- desenho ---------- */
+const visible = n => !G.hidden.has(n.subj.name) && (G.mode !== 'brain' || !G.born || performance.now() - G.born > (G.rank.get(n) || 0) * G.growStep);
+const matches = n => G.search && n.label.toLowerCase().includes(G.search);
+function quad(A, B, bend) { const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, dx = B.x - A.x, dy = B.y - A.y; return { x: mx - dy * bend, y: my + dx * bend }; }
+const qpt = (A, C, B, t) => ({ x: (1 - t) * (1 - t) * A.x + 2 * (1 - t) * t * C.x + t * t * B.x, y: (1 - t) * (1 - t) * A.y + 2 * (1 - t) * t * C.y + t * t * B.y });
+function glow(x, y, r, rgb, a) {
+  const g = cx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 6.283); cx.fill();
+}
+function label(text, x, y, color = '#e8eefc', size = 11) {
+  cx.font = `${size}px ${getComputedStyle(document.body).getPropertyValue('--font') || 'sans-serif'}`; cx.textAlign = 'left';
+  cx.lineWidth = 3; cx.strokeStyle = G.mode === 'classic' ? getComputedStyle(document.body).getPropertyValue('--main') : 'rgba(5,8,20,.85)';
+  const t = text.length > 34 ? text.slice(0, 32) + '…' : text; cx.strokeText(t, x, y); cx.fillStyle = color; cx.fillText(t, x, y);
+}
+
+function drawBrain(now) {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  const bg = cx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * .7);
+  bg.addColorStop(0, '#0c1428'); bg.addColorStop(1, '#050812'); cx.fillStyle = bg; cx.fillRect(0, 0, w, h);
+  const scale = Math.max(1, ...G.nodes.map(n => Math.hypot(n.x * .8, n.y, n.z * .9) / 175));
+  cx.globalCompositeOperation = 'lighter';
+  G.cloud.forEach(p => { const q = proj({ x: p.x * scale, y: p.y * scale, z: p.z * scale }); cx.fillStyle = `rgba(150,175,225,${p.a * .85 * Math.min(1, q.s)})`; const ds = Math.max(1, 1.5 * q.s * Math.sqrt(G.k)); cx.fillRect(q.x, q.y, ds, ds); });
+  G.nodes.forEach(n => { n.p = proj(n); n.vis = visible(n); });
+  const hv = G.hover, hasS = !!G.search;
+  G.links.forEach(l => {
+    if (!l.s.vis || !l.t.vis) return;
+    const A = l.s.p, B = l.t.p, C = quad(A, B, l.bend * .45), on = hv && (l.s === hv || l.t === hv);
+    cx.strokeStyle = `rgba(${l.s.subj.rgb},${on ? .75 : hasS ? .06 : .22})`; cx.lineWidth = on ? 1.4 : .8;
+    cx.beginPath(); cx.moveTo(A.x, A.y); cx.quadraticCurveTo(C.x, C.y, B.x, B.y); cx.stroke();
+    l.C = C;
+  });
+  // impulsos elétricos
+  G.pulses = G.pulses.filter(p => {
+    p.t += p.v; const l = p.l, A = p.from.p, B = (p.from === l.s ? l.t : l.s).p;
+    if (!A || !B || !l.C) return false;
+    const pt = qpt(A, quad(A, B, (p.from === l.s ? 1 : -1) * l.bend * .45), B, Math.min(1, p.t));
+    glow(pt.x, pt.y, 9, p.from.subj.rgb, .9); cx.fillStyle = '#fff'; cx.fillRect(pt.x - 1, pt.y - 1, 2, 2);
+    if (p.t >= 1) {
+      const to = p.from === l.s ? l.t : l.s; to.flash = 1;
+      if (p.gen < 7 && G.pulses.length < 400) G.adj.get(to).forEach(({ l: l2 }) => { if (l2 !== l && Math.random() < .55) G.pulses.push({ l: l2, from: to, t: 0, v: .018 + Math.random() * .02, gen: p.gen + 1 }); });
+      return false;
+    }
+    return true;
+  });
+  const order = G.nodes.filter(n => n.vis).sort((a, b) => b.p.z - a.p.z);
+  order.forEach(n => {
+    const p = n.p, dim = hasS && !matches(n), br = .55 + .45 * Math.sin(now / 900 + n.phase);
+    const r = (1.6 + Math.sqrt(n.deg) * 1.15) * p.s * Math.sqrt(G.k);
+    n.sr = Math.max(4, r * 2);
+    glow(p.x, p.y, r * (5 + n.deg * .25) + n.flash * 20, n.subj.rgb, (dim ? .05 : .22 + .12 * br) + n.flash * .6);
+    if (n.deg >= 6) glow(p.x, p.y, r * 7, '255,255,255', dim ? .03 : .16);
+    cx.fillStyle = dim ? `rgba(${n.subj.rgb},.3)` : `rgba(${n.deg >= 4 ? '255,255,255' : n.subj.rgb},.95)`;
+    cx.beginPath(); cx.arc(p.x, p.y, r, 0, 6.283); cx.fill();
+    n.flash *= .93;
+  });
+  cx.globalCompositeOperation = 'source-over';
+  order.forEach(n => { if (hv === n || matches(n) || (G.labels && G.top.has(n))) label(n.label, n.p.x + 7, n.p.y + 4, hv === n ? '#fff' : '#dfe7f7'); });
+}
+
+function drawGalaxies(now) {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cx.fillStyle = '#050813'; cx.fillRect(0, 0, w, h);
+  G.stars.forEach(s => { cx.fillStyle = `rgba(200,215,255,${.25 + .35 * Math.sin(now / 1200 + s.p) ** 2})`; cx.fillRect(s.x * w, s.y * h, s.s, s.s); });
+  cx.globalCompositeOperation = 'lighter';
+  const spinOf = g => G.orbitT * .04 * g.dir;
+  G.gals.forEach(g => {
+    if (G.hidden.has(g.s.name)) return;
+    const c = flat(g), rgb = g.s.rgb, k = G.k;
+    g.puffs.forEach(p => { const q = galLocal(g, p.x, p.y, spinOf(g)); glow(q.x, q.y, p.r * k, rgbOf(p.h), .12); });
+    glow(c.x, c.y, g.R * k * (g.type === 'Elíptica' ? 1 : .6), rgb, g.type === 'Elíptica' ? .35 : .28);
+    glow(c.x, c.y, g.R * k * .18, '255,255,255', .5);
+    cx.strokeStyle = `rgba(${rgb},.13)`; cx.lineWidth = 1;
+    g.rings.forEach(rr => { cx.beginPath(); cx.ellipse(c.x, c.y, rr * k, rr * g.tilt * k, g.rot, 0, 6.283); cx.stroke(); });
+    g.dust.forEach(d => { const q = galLocal(g, d.x, d.y, spinOf(g)); cx.fillStyle = `rgba(${rgb},${d.a * .6})`; const s = 1.2 * d.s * Math.max(.6, Math.min(1.6, k)); cx.fillRect(q.x, q.y, s, s); });
+  });
+  G.nodes.forEach(n => { n.p = flat(planetWorld(n)); n.vis = !G.hidden.has(n.subj.name); });
+  const hv = G.hover, hasS = !!G.search;
+  // ligações dentro de cada galáxia
+  G.links.forEach(l => {
+    if (l.cross || !l.s.vis || !l.t.vis) return;
+    cx.strokeStyle = `rgba(${l.s.subj.rgb},${hv && (l.s === hv || l.t === hv) ? .7 : .14})`; cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(l.s.p.x, l.s.p.y); cx.lineTo(l.t.p.x, l.t.p.y); cx.stroke();
+  });
+  const arrow = (P, ang, rgb, a, s = 5) => { cx.fillStyle = `rgba(${rgb},${a})`; cx.beginPath(); cx.moveTo(P.x + Math.cos(ang) * s, P.y + Math.sin(ang) * s); cx.lineTo(P.x + Math.cos(ang + 2.5) * s, P.y + Math.sin(ang + 2.5) * s); cx.lineTo(P.x + Math.cos(ang - 2.5) * s, P.y + Math.sin(ang - 2.5) * s); cx.fill(); };
+  const T = now / 1000;
+  if (G.union) { // bandas agregadas entre galáxias
+    G.unions.forEach((u, i) => {
+      if (G.hidden.has(u.a.s.name) || G.hidden.has(u.b.s.name)) return;
+      const A = flat(u.a), B = flat(u.b), C = quad(A, B, .18), gr = cx.createLinearGradient(A.x, A.y, B.x, B.y);
+      gr.addColorStop(0, `rgba(${u.a.s.rgb},.45)`); gr.addColorStop(1, `rgba(${u.b.s.rgb},.45)`);
+      cx.strokeStyle = gr; cx.lineWidth = (2 + Math.log2(1 + u.n) * 3.5) * Math.min(1.5, G.k);
+      cx.beginPath(); cx.moveTo(A.x, A.y); cx.quadraticCurveTo(C.x, C.y, B.x, B.y); cx.stroke();
+      for (let m = 0; m < 4; m++) { const t = (T * .12 + m / 4 + i * .13) % 1, P = qpt(A, C, B, t), P2 = qpt(A, C, B, t + .01); arrow(P, Math.atan2(P2.y - P.y, P2.x - P.x), '255,255,255', .8, 6); }
+      const M = qpt(A, C, B, .5); cx.globalCompositeOperation = 'source-over'; label(`${u.n} ${u.n > 1 ? 'uniões' : 'união'}`, M.x + 6, M.y - 6, '#cfd8ea', 11); cx.globalCompositeOperation = 'lighter';
+    });
+  } else {
+    G.links.forEach(l => {
+      if (!l.cross || !l.s.vis || !l.t.vis) return;
+      const A = l.s.p, B = l.t.p, C = quad(A, B, .22 * Math.sign(l.bend || 1)), on = hv && (l.s === hv || l.t === hv);
+      const gr = cx.createLinearGradient(A.x, A.y, B.x, B.y);
+      gr.addColorStop(0, `rgba(${l.s.subj.rgb},${on ? .9 : hasS ? .1 : .45})`); gr.addColorStop(1, `rgba(${l.t.subj.rgb},${on ? .9 : hasS ? .1 : .45})`);
+      cx.strokeStyle = gr; cx.lineWidth = on ? 1.8 : 1.1;
+      cx.beginPath(); cx.moveTo(A.x, A.y); cx.quadraticCurveTo(C.x, C.y, B.x, B.y); cx.stroke();
+      for (let m = 0; m < 2; m++) { const t = (T * .15 + m / 2 + l.bend + 1) % 1, P = qpt(A, C, B, t), P2 = qpt(A, C, B, Math.min(1, t + .01)); arrow(P, Math.atan2(P2.y - P.y, P2.x - P.x), l.t.subj.rgb, .75, 4); }
+    });
+  }
+  G.nodes.forEach(n => {
+    if (!n.vis) return;
+    const p = n.p, dim = hasS && !matches(n), r = (1.4 + Math.sqrt(n.deg) * 1.1) * Math.max(.7, Math.min(1.8, G.k));
+    n.sr = Math.max(5, r + 5);
+    glow(p.x, p.y, r * 4, n.subj.rgb, dim ? .04 : .35);
+    cx.fillStyle = dim ? `rgba(${n.subj.rgb},.25)` : `rgba(${n.subj.rgb},1)`; cx.beginPath(); cx.arc(p.x, p.y, r, 0, 6.283); cx.fill();
+    cx.fillStyle = `rgba(255,255,255,${dim ? .2 : .9})`; cx.beginPath(); cx.arc(p.x, p.y, r * .45, 0, 6.283); cx.fill();
+    if (n.deg >= 3) { cx.strokeStyle = `rgba(${n.subj.rgb},${dim ? .15 : .7})`; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(p.x, p.y, r + 4 + Math.min(6, n.deg * .5), 0, 6.283); cx.stroke(); }
+    if (matches(n)) { cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.beginPath(); cx.arc(p.x, p.y, r + 8 + 3 * Math.sin(T * 4), 0, 6.283); cx.stroke(); }
+  });
+  cx.globalCompositeOperation = 'source-over';
+  if (G.galLabels) G.gals.forEach(g => {
+    if (G.hidden.has(g.s.name)) return;
+    const c = flat({ x: g.x, y: g.y - g.R * Math.max(g.tilt, .6) - 22 });
+    cx.textAlign = 'center'; cx.font = `600 12px ${getComputedStyle(document.body).getPropertyValue('--font')}`; cx.fillStyle = g.s.color; cx.fillText(g.s.name, c.x, c.y);
+    cx.font = `11px ${getComputedStyle(document.body).getPropertyValue('--font')}`; cx.fillStyle = '#8a96b2';
+    cx.fillText(`${g.type} · ${g.nodes.length} planeta${g.nodes.length === 1 ? '' : 's'}`, c.x, c.y + 15);
+  });
+  G.nodes.forEach(n => { if (n.vis && (n === hv || matches(n) || (G.k > 1.6 && n.deg > 0))) label(n.label, n.p.x + 8, n.p.y + 4); });
+}
+
+function drawClassic() {
+  const css = getComputedStyle(document.body), col = v => css.getPropertyValue(v).trim(), w = cv.clientWidth, h = cv.clientHeight;
+  cx.fillStyle = col('--main'); cx.fillRect(0, 0, w, h);
+  G.nodes.forEach(n => { n.p = flat({ x: n.x * Math.cos(G.yaw) + n.z * Math.sin(G.yaw), y: n.y }); n.vis = !G.hidden.has(n.subj.name); });
+  const hv = G.hover, near = new Set(hv ? [hv, ...G.adj.get(hv).map(x => x.o)] : []);
+  cx.lineWidth = 1;
+  G.links.forEach(l => { if (!l.s.vis || !l.t.vis) return; const on = hv && (l.s === hv || l.t === hv); cx.strokeStyle = on ? col('--accent') : col('--line'); cx.globalAlpha = hv && !on ? .3 : 1; cx.beginPath(); cx.moveTo(l.s.p.x, l.s.p.y); cx.lineTo(l.t.p.x, l.t.p.y); cx.stroke(); });
+  G.nodes.forEach(n => {
+    if (!n.vis) return; const r = (3.5 + Math.sqrt(n.deg) * 1.8) * Math.max(.6, Math.min(1.6, G.k)); n.sr = r + 5;
+    cx.globalAlpha = (hv && !near.has(n)) || (G.search && !matches(n)) ? .25 : 1;
+    cx.fillStyle = n.id === db.current || n === hv ? col('--accent') : n.subj.color; cx.beginPath(); cx.arc(n.p.x, n.p.y, r, 0, 6.283); cx.fill();
+  });
+  cx.globalAlpha = 1;
+  G.nodes.forEach(n => { if (n.vis && (G.k > .8 || near.has(n) || matches(n))) label(n.label, n.p.x + 8, n.p.y + 4, col('--ink')); });
+}
+
+function tickGraph(now) {
+  if (!G.running) return;
+  const dt = Math.min(.05, (now - (G.last || now)) / 1000); G.last = now;
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (G.mode !== 'galaxy') stepForces();
+  if (G.mode === 'brain') {
+    if (G.spin && !gp) G.yaw += dt * .18;
+    if (now - G.lastAmbient > 900 && G.links.length && G.pulses.length < 30) { // atividade espontânea
+      G.lastAmbient = now; const l = G.links[Math.floor(Math.random() * G.links.length)];
+      G.pulses.push({ l, from: Math.random() < .5 ? l.s : l.t, t: 0, v: .015 + Math.random() * .015, gen: 5 });
+    }
+    drawBrain(now);
+  } else if (G.mode === 'galaxy') { if (G.orbits) G.orbitT += dt; drawGalaxies(now); }
+  else drawClassic();
+  requestAnimationFrame(tickGraph);
+}
+
+function fitGraph() {
+  const w = cv.clientWidth, h = cv.clientHeight; G.tx = 0; G.ty = 0;
+  if (G.mode === 'galaxy') {
+    if (!G.gals.length) return;
+    const x0 = Math.min(...G.gals.map(g => g.x - g.R)), x1 = Math.max(...G.gals.map(g => g.x + g.R)), y0 = Math.min(...G.gals.map(g => g.y - g.R - 40)), y1 = Math.max(...G.gals.map(g => g.y + g.R));
+    G.k = Math.max(.15, Math.min(2.5, Math.min(w / (x1 - x0 + 80), (h - 60) / (y1 - y0 + 80))));
+    G.tx = -(x0 + x1) / 2 * G.k; G.ty = -(y0 + y1) / 2 * G.k + 20;
+  } else {
+    const R = Math.max(60, ...G.nodes.map(n => G.mode === 'brain' ? Math.hypot(n.x, n.y, n.z) : Math.hypot(n.x, n.y)));
+    const scale = G.mode === 'brain' ? Math.max(R, 175 * Math.max(1, R / 175)) * 1.5 : R * 1.15;
+    G.k = Math.max(.15, Math.min(3, Math.min(w, h - 60) / (2 * scale)));
+  }
+}
+function drawLegend() {
+  $('#gLegend').innerHTML = G.subjects.map(s => `<div class="${G.hidden.has(s.name) ? 'off' : ''}" data-s="${esc(s.name)}"><span class="dot" style="background:${s.color};box-shadow:0 0 6px ${s.color}"></span>${esc(s.name)}<span class="n">${s.count}</span></div>`).join('');
+}
+function drawStats() {
+  const N = G.nodes.length, L = G.links.length, U = G.links.filter(l => l.cross).length;
+  $('#gStats').textContent = G.mode === 'brain' ? `${N} neurônio${N === 1 ? '' : 's'} · ${L} sinapse${L === 1 ? '' : 's'}`
+    : G.mode === 'galaxy' ? `${G.gals.length} galáxia${G.gals.length === 1 ? '' : 's'} · ${N} planeta${N === 1 ? '' : 's'} · ${U} uni${U === 1 ? 'ão' : 'ões'}`
+    : `${N} notas · ${L} links`;
+  $('#gHint').textContent = G.mode === 'brain' ? 'arrastar: girar · roda/pinça: zoom · clique: abrir nota · duplo clique: recentrar'
+    : 'arrastar: mover · roda/pinça: zoom · clique: abrir nota · duplo clique: ver tudo';
+}
+function setGraphMode(m) {
+  G.mode = m; db.graphMode = m; save();
+  $('#view-graph').dataset.mode = m;
+  document.querySelectorAll('[data-gm]').forEach(b => b.classList.toggle('on', b.dataset.gm === m));
+  drawStats(); fitGraph(); G.alpha = Math.max(G.alpha, .3);
+}
+function syncGraphButtons() {
+  $('#gSpin').classList.toggle('on', G.spin); $('#gLabels').classList.toggle('on', G.labels);
+  $('#gOrbit').textContent = G.orbits ? 'Pausar órbitas' : 'Retomar órbitas'; $('#gOrbit').classList.toggle('on', !G.orbits);
+  $('#gGal').classList.toggle('on', G.galLabels); $('#gUnion').classList.toggle('on', G.union);
+}
+function startGraph() {
+  buildGraph(); $('#view-graph').dataset.mode = G.mode;
+  document.querySelectorAll('[data-gm]').forEach(b => b.classList.toggle('on', b.dataset.gm === G.mode));
+  syncGraphButtons(); drawStats();
+  if (!G.running) { G.running = true; G.last = 0; requestAnimationFrame(tickGraph); }
+  setTimeout(fitGraph, 30);
+}
+function fire(from) {
+  const start = from || G.nodes.find(n => n.id === db.current && n.deg) || [...G.top][0];
+  if (!start) return toast('Ligue notas com [[links]] para ver os impulsos.');
+  start.flash = 1; G.adj.get(start).forEach(({ l }) => G.pulses.push({ l, from: start, t: 0, v: .02 + Math.random() * .015, gen: 0 }));
+}
+
+/* ---------- interação ---------- */
+const nodeAt = (x, y) => { const r = cv.getBoundingClientRect(); x -= r.left; y -= r.top; let best = null, bd = 1e9; G.nodes.forEach(n => { if (!n.vis || !n.p) return; const d = Math.hypot(n.p.x - x, n.p.y - y); if (d < (n.sr || 6) && d < bd) { bd = d; best = n; } }); return best; };
+const ptrs = new Map(); let gp = null;
 cv.addEventListener('pointerdown', e => {
-  cv.setPointerCapture(e.pointerId);
-  const n = nodeAt(e.clientX, e.clientY);
-  gp = { x: e.clientX, y: e.clientY, tx: G.tx, ty: G.ty, node: n, moved: false };
-  if (n) { G.drag = n; G.alpha = Math.max(G.alpha, .3); } cv.style.cursor = 'grabbing';
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gp = { pinch: Math.hypot(a.x - b.x, a.y - b.y), k: G.k, moved: true }; return; }
+  gp = { x: e.clientX, y: e.clientY, tx: G.tx, ty: G.ty, yaw: G.yaw, pitch: G.pitch, node: nodeAt(e.clientX, e.clientY), moved: false };
 });
 cv.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (!gp) { const n = nodeAt(e.clientX, e.clientY); if (n !== G.hover) { G.hover = n; cv.style.cursor = n ? 'pointer' : 'grab'; } return; }
-  if (Math.hypot(e.clientX - gp.x, e.clientY - gp.y) > 4) gp.moved = true;
-  if (gp.node) { const p = toWorld(e.clientX, e.clientY); gp.node.x = p.x; gp.node.y = p.y; G.alpha = Math.max(G.alpha, .2); }
-  else { G.tx = gp.tx + e.clientX - gp.x; G.ty = gp.ty + e.clientY - gp.y; }
+  if (gp.pinch) { if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; G.k = Math.max(.1, Math.min(6, gp.k * Math.hypot(a.x - b.x, a.y - b.y) / gp.pinch)); } return; }
+  const dx = e.clientX - gp.x, dy = e.clientY - gp.y; if (Math.hypot(dx, dy) > 4) gp.moved = true;
+  if (G.mode === 'brain' && !e.shiftKey) { G.yaw = gp.yaw + dx * .006; G.pitch = Math.max(-1.3, Math.min(1.3, gp.pitch + dy * .006)); }
+  else { G.tx = gp.tx + dx; G.ty = gp.ty + dy; }
+  cv.style.cursor = 'grabbing';
 });
-cv.addEventListener('pointerup', () => {
-  if (gp && gp.node && !gp.moved) {
-    const n = gp.node;
-    if (n.type === 'note') openNote(n.noteId); else if (n.type === 'ghost') openByName(n.label); else searchFor(n.label);
-  }
-  gp = null; G.drag = null; cv.style.cursor = G.hover ? 'pointer' : 'grab';
-});
+const endPtr = e => {
+  ptrs.delete(e.pointerId);
+  if (gp && !gp.moved && gp.node) { openNote(gp.node.id); }
+  if (!ptrs.size) gp = null; cv.style.cursor = G.hover ? 'pointer' : 'grab';
+};
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('dblclick', () => fitGraph());
 cv.addEventListener('wheel', e => {
   e.preventDefault();
   const r = cv.getBoundingClientRect(), mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2;
-  const k2 = Math.max(.1, Math.min(5, G.k * Math.exp(-e.deltaY * 0.0015)));
+  const k2 = Math.max(.1, Math.min(6, G.k * Math.exp(-e.deltaY * .0015)));
   G.tx = mx - (mx - G.tx) * k2 / G.k; G.ty = my - (my - G.ty) * k2 / G.k; G.k = k2;
 }, { passive: false });
-['gTags', 'gOrphans', 'gGhost'].forEach(id => $('#' + id).onchange = buildGraph);
-$('#gFilter').addEventListener('input', buildGraph);
+document.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => setGraphMode(b.dataset.gm));
+$('#gSpin').onclick = () => { G.spin = !G.spin; syncGraphButtons(); };
+$('#gLabels').onclick = () => { G.labels = !G.labels; syncGraphButtons(); };
+$('#gGrow').onclick = () => { G.born = performance.now(); G.growStep = Math.min(80, 6000 / Math.max(1, G.nodes.length)); setTimeout(() => G.born = 0, G.growStep * G.nodes.length + 500); };
+$('#gFire').onclick = () => fire();
+$('#gOrbit').onclick = () => { G.orbits = !G.orbits; syncGraphButtons(); };
+$('#gGal').onclick = () => { G.galLabels = !G.galLabels; syncGraphButtons(); };
+$('#gUnion').onclick = () => { G.union = !G.union; syncGraphButtons(); };
 $('#gFit').onclick = fitGraph;
+$('#gFilter').addEventListener('input', e => { G.search = e.target.value.trim().toLowerCase(); });
+$('#gFilter').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return; const n = G.nodes.find(matches); if (!n || !n.p) return;
+  G.tx += cv.clientWidth / 2 - n.p.x; G.ty += cv.clientHeight / 2 - n.p.y; n.flash = 1;
+  if (G.mode === 'brain') fire(n);
+});
+$('#gLegend').addEventListener('click', e => { const d = e.target.closest('[data-s]'); if (!d) return; const s = d.dataset.s; G.hidden.has(s) ? G.hidden.delete(s) : G.hidden.add(s); drawLegend(); });
 
 /* ================= Início ================= */
 applyTheme(); applyViewMode(); applyRight(); pomoDraw();
