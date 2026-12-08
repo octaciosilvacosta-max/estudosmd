@@ -56,6 +56,21 @@
   .note-item.active { background: var(--accent-soft); border-left-color: var(--accent); }
   .note-item .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .note-item .d { font-size: 12px; color: var(--muted); }
+  #syncDlg { width: min(520px, calc(100vw - 24px)); border: 1px solid var(--line); border-radius: 10px; background: var(--main); color: var(--ink); box-shadow: var(--shadow); padding: 18px 20px; }
+  #syncDlg::backdrop { background: rgba(0,0,0,.45); }
+  #syncDlg h3 { margin: 0 0 6px; }
+  #syncDlg .muted { color: var(--muted); font-size: 13px; }
+  #syncDlg label { display: block; margin: 10px 0; font-size: 13px; color: var(--muted); }
+  #syncDlg label input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; color: var(--ink); }
+  #syncDlg label.row { display: flex; gap: 8px; align-items: center; }
+  #syncDlg details { font-size: 13px; margin: 6px 0; } #syncDlg ol { padding-left: 20px; margin: 6px 0; } #syncDlg a { color: var(--accent); }
+  #syncDlg .row.end { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  #syncDlg .danger { color: var(--warn); }
+  #syncBtn[data-state=ok]::after, #syncBtn[data-state=busy]::after, #syncBtn[data-state=err]::after, #syncBtn[data-state=off]::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 6px; vertical-align: middle; background: #3fb950; }
+  #syncBtn[data-state=busy]::after { background: var(--accent); animation: syncPulse 1s infinite alternate; }
+  #syncBtn[data-state=err]::after { background: var(--warn); }
+  #syncBtn[data-state=off]::after { background: var(--faint); }
+  @keyframes syncPulse { to { opacity: .3; } }
   .side-bottom { padding: 8px 10px; border-top: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; }
   .side-bottom button { font-size: 13px; padding: 4px 8px; }
 
@@ -387,6 +402,7 @@
       <button id="importMd" title="Abrir arquivos .md">⬆ Importar</button>
       <button id="backup" title="Backup de tudo em JSON">💾 Backup</button>
       <button id="restore" title="Restaurar backup JSON">♻ Restaurar</button>
+      <button id="syncBtn" title="Sincronizar com o GitHub">☁ Sincronizar</button>
       <input type="file" id="fileMd" accept=".md,.markdown,.txt" multiple hidden>
       <input type="file" id="fileJson" accept=".json" hidden>
     </div>
@@ -486,6 +502,22 @@
   </div>
 </div>
 
+<dialog id="syncDlg">
+  <h3>☁ Sincronizar pelo GitHub</h3>
+  <p class="muted">As notas, os flashcards e o histórico ficam num repositório <b>privado</b> seu, e todos os aparelhos com o mesmo repositório e token ficam iguais. Se dois aparelhos editarem a mesma nota, vale a edição mais recente e a outra fica guardada nas versões da nota.</p>
+  <label>Repositório <input id="syncRepo" placeholder="usuario/estudosmd-notas" autocomplete="off" spellcheck="false"></label>
+  <label>Token de acesso <input id="syncToken" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></label>
+  <details><summary>Como criar o repositório e o token</summary><ol>
+    <li>No GitHub, crie um repositório <b>privado</b> (pode ser vazio), por exemplo <code>estudosmd-notas</code>.</li>
+    <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+    <li>Em <i>Repository access</i>, escolha <b>Only select repositories</b> e marque só esse repositório.</li>
+    <li>Em <i>Permissions → Repository permissions</i>, mude <b>Contents</b> para <b>Read and write</b>.</li>
+    <li>Gere o token, copie e cole aqui. Faça o mesmo em cada aparelho (pode usar o mesmo token).</li>
+  </ol></details>
+  <label class="row"><input type="checkbox" id="syncAuto" checked> Sincronizar sozinho (ao abrir, ao sair e após editar)</label>
+  <p class="muted" id="syncState"></p>
+  <div class="row end"><button id="syncOff" class="danger">Desligar neste aparelho</button><span style="flex:1"></span><button id="syncClose">Fechar</button><button id="syncGo" class="primary">Salvar e sincronizar</button></div>
+</dialog>
 <script>
 /* ================= Armazenamento ================= */
 const APP_VERSION = '1.2.0'; // atualizado por scripts/versao.mjs
@@ -573,7 +605,7 @@ function load() {
   return { notes, cards: {}, activity: {}, versions: {}, theme: 'dark', current: notes[0].id, viewMode: 'split', collapsed: {}, ui2: true };
 }
 let saveTimer;
-function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.setItem(KEY, JSON.stringify(db)), 250); }
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.setItem(KEY, JSON.stringify(db)), 250); try { syncSoon(); } catch {} }
 function bump(field, n = 1) {
   const d = today();
   db.activity[d] = db.activity[d] || { edits: 0, reviews: 0, pomos: 0 };
@@ -833,7 +865,7 @@ $('#newNote').onclick = () => {
 $('#delNote').onclick = () => {
   const n = cur(); if (!n) return;
   if (!confirm(`Excluir "${n.title || 'Sem título'}"? Isso não pode ser desfeito.`)) return;
-  db.notes = db.notes.filter(x => x.id !== n.id); delete db.versions[n.id]; closeVersions();
+  db.notes = db.notes.filter(x => x.id !== n.id); delete db.versions[n.id]; (db.deleted ||= {})[n.id] = Date.now(); closeVersions();
   openNote(db.notes[0] ? db.notes.sort((a, b) => b.updated - a.updated)[0].id : null);
 };
 
@@ -1100,7 +1132,7 @@ function grade(g) {
   const c = queue.shift(); let box = c.state.box;
   box = g === 0 ? 0 : g === 1 ? Math.max(1, box) : Math.min(INTERVALS.length - 1, box + 1);
   const d = new Date(); d.setDate(d.getDate() + INTERVALS[box]);
-  db.cards[c.id] = { box, due: d.toISOString().slice(0, 10), last: today() };
+  db.cards[c.id] = { box, due: d.toISOString().slice(0, 10), last: today(), ts: Date.now() };
   if (g === 0) queue.push(Object.assign(c, { state: db.cards[c.id] })); // errou: revê de novo nesta sessão
   bump('reviews'); showing = false; renderCard();
 }
@@ -1400,6 +1432,8 @@ const COMMANDS = [
   ['Importar arquivos .md', '', () => $('#importMd').click()],
   ['Fazer backup de tudo', '', () => $('#backup').click()],
   ['Restaurar backup', '', () => $('#restore').click()],
+  ['Sincronizar agora (GitHub)', '', () => syncNow(true)],
+  ['Configurar sincronização', '', openSyncDlg],
   ['Excluir nota atual', '', () => $('#delNote').click()],
 ];
 let pr = { mode: 'cmd', items: [], sel: 0 };
@@ -1865,6 +1899,177 @@ $('#gFilter').addEventListener('keydown', e => {
   if (G.mode === 'brain') fire(n);
 });
 $('#gLegend').addEventListener('click', e => { const d = e.target.closest('[data-s]'); if (!d) return; const s = d.dataset.s; G.hidden.has(s) ? G.hidden.delete(s) : G.hidden.add(s); drawLegend(); });
+
+/* ================= Sincronização pelo GitHub ================= */
+// As notas ficam num arquivo estudosmd.json dentro de um repositório privado do usuário.
+// Cada aparelho baixa o arquivo, junta com o que tem (nota por nota, vence a edição mais recente)
+// e envia o resultado. Nada se perde: se dois aparelhos editaram a mesma nota, a versão que perdeu
+// vai para o histórico de versões da nota com o nome "Outro aparelho".
+const SYNC_KEY = 'estudosmd.sync', SYNC_FILE = 'estudosmd.json';
+let sync = (() => { try { return JSON.parse(store.getItem(SYNC_KEY)) || {}; } catch { return {}; } })();
+const syncSave = () => store.setItem(SYNC_KEY, JSON.stringify(sync));
+const syncOn = () => !!(sync.repo && sync.token);
+const b64enc = s => { const b = new TextEncoder().encode(s); let r = ''; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(r); };
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+// JSON com as chaves em ordem, para comparar conteúdos sem depender da ordem
+const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
+
+function ghFetch(url, opt = {}) {
+  return fetch('https://api.github.com/' + url, {
+    method: opt.method || 'GET', cache: 'no-store',
+    headers: Object.assign({ Authorization: 'Bearer ' + sync.token, Accept: opt.accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opt.body ? { 'Content-Type': 'application/json' } : {}),
+    body: opt.body ? JSON.stringify(opt.body) : undefined,
+  });
+}
+async function ghError(r) {
+  let msg = ''; try { msg = (await r.json()).message || ''; } catch {}
+  const known = { 401: 'o token é inválido ou expirou', 403: /rate limit/i.test(msg) ? 'limite de acessos do GitHub atingido, tente daqui a pouco' : 'o token não tem permissão de leitura e escrita em "Contents" neste repositório', 404: 'repositório não encontrado: confira o nome e se o token tem acesso a ele' };
+  const e = new Error(known[r.status] || `o GitHub respondeu ${r.status} ${msg}`.trim()); e.status = r.status; return e;
+}
+async function syncPull() {
+  const path = `repos/${sync.repo}/contents/${SYNC_FILE}`;
+  const r = await ghFetch(path);
+  if (r.status === 404) { // arquivo ainda não existe… ou o repositório não existe
+    const rr = await ghFetch(`repos/${sync.repo}`); if (!rr.ok) throw await ghError(rr);
+    return { data: null, sha: null };
+  }
+  if (!r.ok) throw await ghError(r);
+  const j = await r.json();
+  let text = j.content ? b64dec(j.content) : '';
+  if (!text && j.size) { const rr = await ghFetch(path, { accept: 'application/vnd.github.raw+json' }); if (!rr.ok) throw await ghError(rr); text = await rr.text(); }
+  const data = JSON.parse(text);
+  if (!Array.isArray(data.notes)) throw new Error(`${SYNC_FILE} no repositório não é um arquivo do EstudosMD`);
+  return { data, sha: j.sha };
+}
+
+const syncPart = d => ({ notes: d.notes || [], deleted: d.deleted || {}, cards: d.cards || {}, activity: d.activity || {}, versions: d.versions || {} });
+// a = deste aparelho, b = do repositório; known = data de edição de cada nota na última sincronização
+function mergeData(a, b, known = {}) {
+  const out = { notes: [], deleted: Object.assign({}, b.deleted), cards: Object.assign({}, b.cards), activity: {}, versions: {} };
+  for (const [id, t] of Object.entries(a.deleted)) out.deleted[id] = Math.max(out.deleted[id] || 0, t);
+  for (const id of new Set([...Object.keys(a.versions), ...Object.keys(b.versions)])) {
+    const m = new Map();
+    for (const v of [...(b.versions[id] || []), ...(a.versions[id] || [])]) m.set(v.t + ':' + (v.content || '').length, v);
+    out.versions[id] = [...m.values()].sort((x, y) => x.t - y.t);
+  }
+  const byId = new Map(b.notes.map(n => [n.id, n]));
+  for (const n of a.notes) {
+    const o = byId.get(n.id); if (!o) { byId.set(n.id, n); continue; }
+    const [win, lose] = (n.updated || 0) >= (o.updated || 0) ? [n, o] : [o, n];
+    // o lado que perdeu tinha edições que nunca foram sincronizadas? guarda no histórico
+    if ((lose.content !== win.content || lose.title !== win.title) && (lose.updated || 0) > (known[n.id] || 0)) {
+      const vs = out.versions[n.id] ||= [];
+      if (!vs.some(v => v.content === lose.content && v.title === lose.title)) { vs.push({ t: lose.updated || Date.now(), title: lose.title, content: lose.content, label: 'Outro aparelho' }); vs.sort((x, y) => x.t - y.t); }
+    }
+    byId.set(n.id, win);
+  }
+  out.notes = [...byId.values()].filter(n => !((out.deleted[n.id] || 0) >= (n.updated || 0)));
+  const alive = new Set(out.notes.map(n => n.id));
+  for (const id of Object.keys(out.versions)) if (!alive.has(id)) delete out.versions[id];
+  for (const [k, c] of Object.entries(a.cards)) {
+    const o = out.cards[k];
+    if (!o || (c.ts || 0) > (o.ts || 0) || (!c.ts && !o.ts && (c.last || '') > (o.last || ''))) out.cards[k] = c;
+  }
+  for (const src of [b.activity, a.activity]) for (const [d, v] of Object.entries(src)) {
+    const o = out.activity[d] ||= {}; for (const [f, x] of Object.entries(v)) o[f] = Math.max(o[f] || 0, x);
+  }
+  return out;
+}
+function applyMerged(m) {
+  if (canon(syncPart(db)) === canon(m)) return;
+  const before = cur(), beforeText = before && canon([before.title, before.subject, before.content]);
+  Object.assign(db, m);
+  const n = cur();
+  if (!n) { openNote((db.notes.slice().sort((a, b) => b.updated - a.updated)[0] || {}).id || null); }
+  else if (canon([n.title, n.subject, n.content]) !== beforeText) {
+    const s = ed.selectionStart, e = ed.selectionEnd;
+    $('#title').value = n.title; $('#subject').value = n.subject; ed.value = n.content;
+    ed.selectionStart = Math.min(s, ed.value.length); ed.selectionEnd = Math.min(e, ed.value.length);
+    renderPreview();
+  }
+  renderList(); renderRightSoon();
+  if ($('#versions').classList.contains('open')) renderVersions();
+  if (G.running) buildGraph();
+  store.setItem(KEY, JSON.stringify(db));
+}
+
+let syncing = false, syncAgain = false, syncTimer;
+async function syncNow(manual = false) {
+  if (!syncOn()) { if (manual) openSyncDlg(); return; }
+  if (!navigator.onLine) { syncStatus('sem internet', 'off'); return; }
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; syncStatus('sincronizando…', 'busy');
+  try {
+    let sent = false;
+    for (let tries = 0; tries < 4 && !sent; tries++) {
+      const { data, sha } = await syncPull();
+      const remote = data && syncPart(data);
+      // junta com o estado atual (o usuário pode ter digitado enquanto baixava)
+      const merged = remote ? mergeData(syncPart(db), remote, sync.known) : syncPart(db);
+      applyMerged(merged);
+      if (remote && canon(merged) === canon(remote)) { sent = true; break; } // nada novo para enviar
+      const when = new Date().toLocaleString('pt-BR');
+      const body = { message: `Sincronização (${PLATFORM}) ${when}`, content: b64enc(JSON.stringify(Object.assign({ app: 'EstudosMD', format: 1 }, merged), null, 1)) };
+      if (sha) body.sha = sha;
+      const r = await ghFetch(`repos/${sync.repo}/contents/${SYNC_FILE}`, { method: 'PUT', body });
+      if (r.status === 409 || r.status === 422) continue; // outro aparelho enviou no meio do caminho: baixa de novo
+      if (!r.ok) throw await ghError(r);
+      sent = true;
+    }
+    if (!sent) throw new Error('o repositório mudou várias vezes seguidas, tente de novo');
+    sync.known = Object.fromEntries(db.notes.map(n => [n.id, n.updated || 0]));
+    sync.last = Date.now(); sync.error = ''; syncSave();
+    syncStatus('sincronizado', 'ok');
+  } catch (e) {
+    sync.error = e.message; syncSave();
+    syncStatus(navigator.onLine ? 'erro: ' + e.message : 'sem internet', navigator.onLine ? 'err' : 'off');
+    if (manual) alert('Não consegui sincronizar: ' + e.message);
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; syncNow(); }
+  }
+}
+// depois de editar, espera um pouco sem digitar e sincroniza
+function syncSoon(ms = 20000) { if (!syncOn() || sync.auto === false) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), ms); }
+function syncStatus(text, state) {
+  const b = $('#syncBtn'); if (!b) return;
+  b.dataset.state = state || '';
+  b.title = 'Sincronizar com o GitHub — ' + text + (sync.last ? `\nÚltima: ${new Date(sync.last).toLocaleString('pt-BR')}` : '');
+  const s = $('#syncState'); if (s) s.textContent = text[0].toUpperCase() + text.slice(1) + (sync.last ? ` · última vez ${new Date(sync.last).toLocaleString('pt-BR')}` : '');
+}
+
+function openSyncDlg() {
+  $('#syncRepo').value = sync.repo || ''; $('#syncToken').value = sync.token ? '••••••••' : '';
+  $('#syncAuto').checked = sync.auto !== false; $('#syncOff').hidden = !syncOn();
+  syncStatus(syncOn() ? (sync.error ? 'erro: ' + sync.error : sync.last ? 'sincronizado' : 'ainda não sincronizado') : 'desligada', sync.error ? 'err' : '');
+  $('#syncDlg').showModal();
+}
+$('#syncBtn').onclick = () => openSyncDlg();
+$('#syncClose').onclick = () => $('#syncDlg').close();
+$('#syncGo').onclick = async () => {
+  const repo = $('#syncRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$|\/+$/g, '');
+  const tok = $('#syncToken').value.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { alert('Escreva o repositório como usuario/nome, por exemplo: maria/estudosmd-notas'); return; }
+  if (!tok) { alert('Cole o token de acesso do GitHub.'); return; }
+  const changedRepo = repo !== sync.repo;
+  sync.repo = repo; if (!/^•+$/.test(tok)) sync.token = tok;
+  sync.auto = $('#syncAuto').checked;
+  if (changedRepo) sync.known = {};
+  syncSave(); $('#syncOff').hidden = false;
+  await syncNow(true);
+  if (!sync.error) $('#syncDlg').close();
+};
+$('#syncOff').onclick = () => {
+  if (!confirm('Desligar a sincronização neste aparelho? As notas continuam aqui e no GitHub; só o token é apagado deste aparelho.')) return;
+  sync = {}; syncSave(); $('#syncDlg').close(); syncStatus('desligada', '');
+};
+
+// sincroniza ao abrir, ao voltar para o app, ao sair dele e de tempos em tempos
+syncStatus(syncOn() ? (sync.error ? 'erro: ' + sync.error : 'aguardando') : 'desligada', syncOn() ? (sync.error ? 'err' : '') : '');
+if (syncOn()) setTimeout(() => syncNow(), 1500);
+document.addEventListener('visibilitychange', () => { if (!syncOn() || sync.auto === false) return; if (document.hidden) { clearTimeout(syncTimer); syncNow(); } else syncSoon(1000); });
+window.addEventListener('online', () => syncSoon(1000));
+setInterval(() => { if (syncOn() && sync.auto !== false && !document.hidden) syncNow(); }, 3 * 60 * 1000);
 
 /* ================= Início ================= */
 applyTheme(); applyViewMode(); applyRight(); pomoDraw();
