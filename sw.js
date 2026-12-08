@@ -1,6 +1,6 @@
 // Service worker do EstudosMD: guarda o app no aparelho para funcionar offline.
 // O nome do cache muda a cada versão (npm run versao), então os aparelhos baixam a nova.
-const CACHE = 'estudosmd-1.0.0'; // atualizado por scripts/versao.mjs
+const CACHE = 'estudosmd-1.0.1'; // atualizado por scripts/versao.mjs
 const FILES = [
   './',
   './index.html',

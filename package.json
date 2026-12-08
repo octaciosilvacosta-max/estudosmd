@@ -1,7 +1,7 @@
 {
   "name": "estudosmd",
   "productName": "EstudosMD",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Caderno de estudos em Markdown com flashcards, pomodoro e histórico de versões.",
   "homepage": "https://octaciosilvacosta-max.github.io/estudosmd/",
   "repository": "github:octaciosilvacosta-max/estudosmd",
@@ -36,16 +36,40 @@
     "appId": "com.estudosmd.app",
     "productName": "EstudosMD",
     "artifactName": "EstudosMD-${version}-${os}-${arch}.${ext}",
-    "directories": { "output": "dist" },
-    "files": ["electron/**", "www/**", "package.json"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "www/**",
+      "package.json"
+    ],
     "fileAssociations": [
-      { "ext": ["md", "markdown"], "name": "Markdown", "description": "Anotação Markdown", "role": "Editor" }
+      {
+        "ext": [
+          "md",
+          "markdown"
+        ],
+        "name": "Markdown",
+        "description": "Anotação Markdown",
+        "role": "Editor"
+      }
     ],
     "win": {
       "icon": "icons/icon-512.png",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
@@ -56,14 +80,26 @@
       "shortcutName": "EstudosMD",
       "language": "1046"
     },
-    "portable": { "artifactName": "EstudosMD-${version}-portatil.${ext}" },
+    "portable": {
+      "artifactName": "EstudosMD-${version}-portatil.${ext}"
+    },
     "linux": {
       "icon": "icons/icon-512.png",
       "category": "Education",
       "synopsis": "Caderno de estudos em Markdown",
       "target": [
-        { "target": "AppImage", "arch": ["x64"] },
-        { "target": "deb", "arch": ["x64"] }
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     }
   }

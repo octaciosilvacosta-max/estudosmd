@@ -2,6 +2,11 @@
 
 Cada versão publicada tem instaladores na página de [Releases](https://github.com/octaciosilvacosta-max/estudosmd/releases).
 
+## [1.0.1] - 2026-12-08
+
+- Corrige a compilação do app Android (o Capacitor 9 exige Node 24). Primeira versão com instaladores para todos os sistemas.
+- Todos os recursos estão listados no [CHANGELOG](https://github.com/octaciosilvacosta-max/estudosmd/blob/main/CHANGELOG.md).
+
 ## [1.0.0] - 2026-12-08
 
 Primeira versão.
