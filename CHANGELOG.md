@@ -2,6 +2,15 @@
 
 Cada versão publicada tem instaladores na página de [Releases](https://github.com/octaciosilvacosta-max/estudosmd/releases).
 
+## [1.4.0] - 2026-12-08
+
+Modo Galáxias do grafo renovado.
+
+- **Planetas variados:** cada nota é um planeta de um entre 8 tipos (rochoso, gasoso, gelo, lava, oceano, desértico, tóxico e anelado), sempre o mesmo para a mesma nota. Aproxime para ver os detalhes.
+- **Uma galáxia diferente por pasta:** 10 formatos (espiral, espiral barrada, elíptica, lenticular, nebulosa, irregular, anel, cata-vento, aglomerado e redemoinho), sem repetir até 10 pastas.
+- **Naves entre as notas:** cada link vira uma rota com uma nave indo e voltando; entre pastas diferentes passam cargueiros, e no Modo União passam comboios.
+- Desenho do grafo mais leve, para rodar melhor no tablet e no celular.
+
 ## [1.3.0] - 2026-12-08
 
 Sincronização entre aparelhos e o grafo novo. A 1.2.0 não chegou a ser publicada; tudo dela está aqui.
