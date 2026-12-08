@@ -190,7 +190,7 @@
 <body>
 <header>
   <button id="menuBtn" title="Anotações">☰</button>
-  <h1>Estudos<span>MD</span></h1>
+  <h1 id="appName">Estudos<span>MD</span></h1>
   <div class="tabs">
     <button data-tab="notes" class="active">📝 Anotações</button>
     <button data-tab="cards">🃏 Flashcards</button>
@@ -290,6 +290,8 @@
 
 <script>
 /* ================= Armazenamento ================= */
+const APP_VERSION = '1.0.0'; // atualizado por scripts/versao.mjs
+const PLATFORM = window.estudosmd ? 'desktop' : (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? 'android' : 'web';
 const KEY = 'estudosmd.v1';
 const store = (() => { try { const t = window.localStorage; t.setItem('__t', '1'); t.removeItem('__t'); return t; } catch { console.warn('Armazenamento local bloqueado: use Backup.'); return { getItem: () => null, setItem: () => {} }; } })();
 const today = () => new Date().toISOString().slice(0, 10);
@@ -702,7 +704,16 @@ document.addEventListener('keydown', e => {
 });
 
 /* ================= Importar / exportar ================= */
-function download(name, text, type = 'text/markdown') {
+async function download(name, text, type = 'text/markdown') {
+  if (PLATFORM === 'android') {
+    // no Android o WebView não baixa arquivos: grava e abre o menu "Compartilhar/Salvar em…"
+    try {
+      const { Filesystem, Share } = Capacitor.Plugins;
+      const r = await Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+      await Share.share({ title: name, files: [r.uri] });
+    } catch (err) { if (!/cancel/i.test(String(err))) alert('Não foi possível salvar o arquivo: ' + err); }
+    return;
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -823,7 +834,9 @@ function renderStats() {
     <h2 class="sec">Por matéria</h2>
     <table class="subj"><tr><th>Matéria</th><th>Anotações</th><th>Flashcards</th><th>Dominados</th></tr>
       ${Object.entries(bySub).sort().map(([s, v]) => `<tr><td>${esc(s)}</td><td>${v.notes}</td><td>${v.cards}</td><td>${v.cards ? Math.round(v.mastered / v.cards * 100) + '%' : '—'}</td></tr>`).join('')}
-    </table>`;
+    </table>
+    <p class="hint">EstudosMD v${APP_VERSION} · ${{ web: 'navegador', desktop: 'app para computador', android: 'app Android' }[PLATFORM]} ·
+      <a href="https://github.com/octaciosilvacosta-max/estudosmd/releases" target="_blank" rel="noopener" style="color:var(--accent)">novidades e instaladores</a></p>`;
 }
 
 /* ================= Abas, tema, pomodoro ================= */
@@ -865,6 +878,9 @@ $('#pomoReset').onclick = () => { clearInterval(pTimer); pTimer = null; pMode = 
 
 /* ================= Início ================= */
 applyTheme(); applyViewMode(); pomoDraw();
+$('#appName').title = 'EstudosMD v' + APP_VERSION;
+// arquivos .md abertos pelo app de computador ("Abrir com → EstudosMD")
+if (window.estudosmd) window.estudosmd.onOpenFiles(files => { let last; files.forEach(f => { const t = f.content.match(/^#\s+(.+)$/m); last = db.notes.find(n => n.fileName === f.name && n.content === f.content) || (db.notes.push({ id: uid(), title: t ? t[1] : f.name.replace(/\.\w+$/, ''), subject: 'Importadas', content: f.content, fileName: f.name, created: Date.now(), updated: Date.now() }), db.notes[db.notes.length - 1]); }); if (last) openNote(last.id); });
 openNote(db.current && cur() ? db.current : (db.notes[0] || {}).id);
 function flush() { const n = cur(); if (n) snapshot(n); store.setItem(KEY, JSON.stringify(db)); }
 window.addEventListener('beforeunload', flush);

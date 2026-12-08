@@ -1,0 +1,109 @@
+# Gera os instaladores e publica uma Release quando uma tag de versão (v1.2.3) é enviada.
+name: Instaladores
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Gerar projeto Android
+        run: |
+          npm run web
+          npx cap add android
+          npx capacitor-assets generate --android
+          npx cap sync android
+      - name: Número da versão
+        run: |
+          V=$(node -p "require('./package.json').version")
+          IFS=. read MA MI PA <<< "$V"
+          CODE=$((MA * 10000 + MI * 100 + PA))
+          sed -i -E "s/versionCode [0-9]+/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$V\"/" android/app/build.gradle
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - name: Compilar APK assinado (chave do projeto)
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/estudosmd.keystore"
+          npx cap build android --androidreleasetype APK \
+            --keystorepath "$RUNNER_TEMP/estudosmd.keystore" --keystorealias estudosmd \
+            --keystorepass "$KEYSTORE_PASS" --keystorealiaspass "$KEYSTORE_PASS"
+          cp "$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)" "EstudosMD-$VERSION-android.apk"
+      - name: Compilar APK de teste (sem chave do projeto)
+        if: env.KEYSTORE_B64 == ''
+        run: |
+          echo "::warning::Sem a chave ANDROID_KEYSTORE_BASE64: gerando APK com chave de teste. Para atualizar, será preciso desinstalar a versão anterior."
+          cd android && ./gradlew assembleDebug && cd ..
+          cp android/app/build/outputs/apk/debug/app-debug.apk "EstudosMD-$VERSION-android-teste.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: EstudosMD-*.apk
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: instaladores, merge-multiple: true }
+      - name: Publicar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"; V="${TAG#v}"
+          awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notas.md
+          cat >> notas.md <<'EOF'
+
+          ### Qual arquivo baixar?
+          | Sistema | Arquivo |
+          |---|---|
+          | Windows | `EstudosMD-…-win-x64.exe` (instalador) ou `…-portatil.exe` (sem instalar) |
+          | Linux | `.AppImage` (qualquer distro) ou `.deb` (Ubuntu/Debian/Mint) |
+          | Android | `.apk` (permita "instalar de fontes desconhecidas") |
+          | Qualquer um | [versão web instalável](https://octaciosilvacosta-max.github.io/estudosmd/) |
+          EOF
+          gh release create "$TAG" instaladores/* --title "EstudosMD $V" --notes-file notas.md

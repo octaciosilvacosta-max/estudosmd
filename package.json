@@ -1,0 +1,70 @@
+{
+  "name": "estudosmd",
+  "productName": "EstudosMD",
+  "version": "1.0.0",
+  "description": "Caderno de estudos em Markdown com flashcards, pomodoro e histórico de versões.",
+  "homepage": "https://octaciosilvacosta-max.github.io/estudosmd/",
+  "repository": "github:octaciosilvacosta-max/estudosmd",
+  "author": {
+    "name": "EstudosMD",
+    "email": "estudosmd@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "web": "node scripts/build-web.mjs",
+    "start": "npm run web && electron .",
+    "versao": "node scripts/versao.mjs",
+    "dist:win": "npm run web && electron-builder --win --publish never",
+    "dist:linux": "npm run web && electron-builder --linux --publish never",
+    "android": "npm run web && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.estudosmd.app",
+    "productName": "EstudosMD",
+    "artifactName": "EstudosMD-${version}-${os}-${arch}.${ext}",
+    "directories": { "output": "dist" },
+    "files": ["electron/**", "www/**", "package.json"],
+    "fileAssociations": [
+      { "ext": ["md", "markdown"], "name": "Markdown", "description": "Anotação Markdown", "role": "Editor" }
+    ],
+    "win": {
+      "icon": "icons/icon-512.png",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EstudosMD",
+      "language": "1046"
+    },
+    "portable": { "artifactName": "EstudosMD-${version}-portatil.${ext}" },
+    "linux": {
+      "icon": "icons/icon-512.png",
+      "category": "Education",
+      "synopsis": "Caderno de estudos em Markdown",
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] },
+        { "target": "deb", "arch": ["x64"] }
+      ]
+    }
+  }
+}

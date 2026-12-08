@@ -1,0 +1,8 @@
+{
+  "appId": "com.estudosmd.app",
+  "appName": "EstudosMD",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f6f5f1"
+  }
+}
