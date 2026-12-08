@@ -66,10 +66,8 @@ jobs:
       - name: Compilar APK assinado (chave do projeto)
         if: env.KEYSTORE_B64 != ''
         run: |
-          set -x
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/estudosmd.keystore"
           cd android && ./gradlew assembleRelease && cd ..
-          ls -la android/app/build/outputs/apk/release
           # Android 11+ exige o APK alinhado (zipalign) ANTES de assinar com apksigner
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           UNSIGNED=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)

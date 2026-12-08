@@ -2,7 +2,16 @@
 
 Cada versão publicada tem instaladores na página de [Releases](https://github.com/octaciosilvacosta-max/estudosmd/releases).
 
-## [1.2.0] - 2026-12-08
+## [1.3.0] - 2026-12-08
+
+Sincronização entre aparelhos e o grafo novo. A 1.2.0 não chegou a ser publicada; tudo dela está aqui.
+
+- **Sincronizar pelo GitHub:** botão ☁ Sincronizar na barra da esquerda. As notas, os flashcards e o histórico de versões ficam num repositório privado seu, e todos os aparelhos ficam iguais: ao abrir, ao sair do app, depois de editar e a cada 3 minutos.
+- A sincronização junta as mudanças nota por nota. Se dois aparelhos editarem a mesma nota, vale a edição mais recente e a outra fica nas versões da nota como "Outro aparelho". Notas excluídas somem em todos os aparelhos.
+- Grafo com três modos: Cérebro 3D, Galáxias e Clássico (detalhes na 1.2.0 abaixo).
+- APK Android corrigido para o Android 11 ou mais novo.
+
+## [1.2.0] - 2026-12-08 (não publicada)
 
 Grafo novo, com três modos de visualização.
 
