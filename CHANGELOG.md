@@ -2,6 +2,16 @@
 
 Cada versão publicada tem instaladores na página de [Releases](https://github.com/octaciosilvacosta-max/estudosmd/releases).
 
+## [1.2.0] - 2026-12-08
+
+Grafo novo, com três modos de visualização.
+
+- **Cérebro 3D:** notas como neurônios brilhantes, coloridos por matéria, dentro de uma nuvem em forma de cérebro. Arraste para girar, use a roda para zoom. Botões Girar, Neurogênese (as notas surgem uma a uma), Disparar (impulsos percorrem as ligações) e Rótulos.
+- **Galáxias:** cada matéria é uma galáxia (espiral, elíptica, irregular…) com as notas em órbita como planetas. Ligações entre matérias aparecem como uniões com setas; o Modo União agrupa e conta essas ligações.
+- **Clássico:** o grafo simples de antes.
+- Legenda com o total de notas por matéria (clique para esconder uma), busca que leva até a nota e duplo clique para enquadrar tudo.
+- Corrige o APK Android da 1.1.0, que não instalava no Android 11 ou mais novo.
+
 ## [1.1.0] - 2026-12-08
 
 Visual novo no estilo "segundo cérebro", com notas ligadas entre si.

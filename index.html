@@ -488,7 +488,7 @@
 
 <script>
 /* ================= Armazenamento ================= */
-const APP_VERSION = '1.1.0'; // atualizado por scripts/versao.mjs
+const APP_VERSION = '1.2.0'; // atualizado por scripts/versao.mjs
 const PLATFORM = window.estudosmd ? 'desktop' : (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? 'android' : 'web';
 const KEY = 'estudosmd.v1';
 const store = (() => { try { const t = window.localStorage; t.setItem('__t', '1'); t.removeItem('__t'); return t; } catch { console.warn('Armazenamento local bloqueado: use Backup.'); return { getItem: () => null, setItem: () => {} }; } })();
