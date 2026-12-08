@@ -3,6 +3,6 @@
   "appName": "EstudosMD",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#f6f5f1"
+    "backgroundColor": "#1e1e1e"
   }
 }

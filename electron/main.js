@@ -34,7 +34,7 @@ if (!app.requestSingleInstanceLock()) {
       minWidth: 360,
       minHeight: 480,
       title: 'EstudosMD',
-      backgroundColor: '#f6f5f1',
+      backgroundColor: '#1e1e1e',
       icon: path.join(__dirname, '..', 'www', 'icons', 'icon-512.png'),
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),

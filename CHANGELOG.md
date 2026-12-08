@@ -2,6 +2,20 @@
 
 Cada versão publicada tem instaladores na página de [Releases](https://github.com/octaciosilvacosta-max/estudosmd/releases).
 
+## [1.1.0] - 2026-12-08
+
+Visual novo no estilo "segundo cérebro", com notas ligadas entre si.
+
+- Tema escuro por padrão, barra de ícones à esquerda e matérias como pastas (arraste notas entre elas).
+- Links entre notas com `[[Nota]]`, `[[Nota|texto]]` e `[[Nota#Seção]]`, com sugestões ao digitar `[[`. Clicar num link para uma nota inexistente cria a nota.
+- Renomear uma nota atualiza os links nas outras.
+- Painel da direita com backlinks, menções sem link, estrutura dos títulos e todas as #tags.
+- Prévia da nota ao passar o mouse sobre um link.
+- Visão em grafo das notas, com tags e filtro.
+- Paleta de comandos (Ctrl+P) e troca rápida de notas (Ctrl+O). Ctrl+E alterna leitura/edição.
+- Caixas de destaque (callouts): `> [!tip] Título`, recolhíveis com `[!note]-`.
+- Ícone novo e APK Android assinado com a chave definitiva.
+
 ## [1.0.1] - 2026-12-08
 
 - Corrige a compilação do app Android (o Capacitor 9 exige Node 24). Primeira versão com instaladores para todos os sistemas.
