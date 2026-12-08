@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EstudosMD — anotações de estudo em Markdown</title>
+<meta name="description" content="Caderno de estudos em Markdown com flashcards, pomodoro e histórico de versões.">
+<meta name="theme-color" content="#2f6f5e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EstudosMD">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1f2328; --muted: #6b7078;
+    --line: #e3e1da; --accent: #2f6f5e; --accent-soft: #e4efe9; --warn: #b5562c;
+    --code: #f1efe9; --shadow: 0 1px 2px rgba(0,0,0,.06);
+  }
+  body.dark {
+    --bg: #16181b; --panel: #1e2125; --ink: #e6e6e3; --muted: #969aa1;
+    --line: #2e3237; --accent: #6cc3a6; --accent-soft: #23352f; --warn: #e48a5f;
+    --code: #272b30; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  body.dark button.primary { color: #10231d; }
+  input, select, textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; letter-spacing: .2px; }
+  header h1 span { color: var(--accent); }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button.active { background: var(--accent-soft); border-color: var(--accent); }
+  .spacer { flex: 1; }
+  .pomo { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .pomo .time { font-weight: 600; min-width: 52px; text-align: right; }
+  .pomo .mode { font-size: 12px; color: var(--muted); }
+
+  main { flex: 1; display: flex; min-height: 0; }
+  aside { width: 270px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .side-top { padding: 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); }
+  .side-top .row { display: flex; gap: 6px; }
+  .side-top input { flex: 1; min-width: 0; }
+  .list { overflow: auto; flex: 1; padding: 6px 0; }
+  .subject { padding: 8px 12px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); display: flex; justify-content: space-between; }
+  .note-item { padding: 6px 12px 6px 18px; cursor: pointer; border-left: 3px solid transparent; }
+  .note-item:hover { background: var(--bg); }
+  .note-item.active { background: var(--accent-soft); border-left-color: var(--accent); }
+  .note-item .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note-item .d { font-size: 12px; color: var(--muted); }
+  .side-bottom { padding: 8px 10px; border-top: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; }
+  .side-bottom button { font-size: 13px; padding: 4px 8px; }
+
+  .view { flex: 1; display: none; min-width: 0; min-height: 0; }
+  .view.active { display: flex; }
+
+  /* Editor */
+  #view-notes { flex-direction: column; }
+  .meta { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); align-items: center; flex-wrap: wrap; }
+  .meta input.title { flex: 1; min-width: 180px; font-size: 17px; font-weight: 600; border-color: transparent; background: transparent; }
+  .meta input.title:hover { border-color: var(--line); }
+  .meta input.subj { width: 170px; }
+  .toolbar { display: flex; gap: 4px; padding: 6px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; background: var(--panel); }
+  .toolbar button { padding: 3px 8px; font-size: 13px; }
+  .toolbar .sep { width: 1px; background: var(--line); margin: 0 4px; }
+  .panes { flex: 1; display: flex; min-height: 0; }
+  .panes textarea { flex: 1; resize: none; border: 0; border-right: 1px solid var(--line); border-radius: 0; padding: 18px 22px; font: 14px/1.6 ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--bg); }
+  .panes textarea:focus { outline: none; }
+  .preview { flex: 1; overflow: auto; padding: 18px 30px 60px; background: var(--panel); }
+  .panes.mode-edit .preview { display: none; }
+  .panes.mode-edit textarea { border-right: 0; }
+  .panes.mode-read textarea { display: none; }
+  .status { font-size: 12px; color: var(--muted); padding: 4px 14px; border-top: 1px solid var(--line); background: var(--panel); display: flex; gap: 14px; }
+  .empty { margin: auto; text-align: center; color: var(--muted); }
+
+  /* Versões */
+  #view-notes { position: relative; }
+  .versions { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -6px 0 18px rgba(0,0,0,.08); display: none; flex-direction: column; z-index: 5; }
+  .versions.open { display: flex; }
+  .v-head { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 6px; align-items: center; }
+  .v-head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-list { max-height: 38%; overflow: auto; border-bottom: 1px solid var(--line); }
+  .v-item { padding: 7px 12px; cursor: pointer; border-left: 3px solid transparent; display: flex; gap: 8px; align-items: baseline; }
+  .v-item:hover { background: var(--bg); }
+  .v-item.active { background: var(--accent-soft); border-left-color: var(--accent); }
+  .v-item .when { flex: 1; }
+  .v-item .lbl { display: block; font-size: 12px; color: var(--accent); }
+  .v-item .delta { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .add { color: #2b8a4b; } .rem { color: var(--warn); }
+  body.dark .add { color: #6fd08f; }
+  .v-actions { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+  .v-actions .seg button.on { background: var(--accent-soft); border-color: var(--accent); }
+  .v-body { flex: 1; overflow: auto; padding: 10px 12px; }
+  .diff { font: 12.5px/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .diff div { padding: 0 6px; border-radius: 3px; }
+  .diff .d-add { background: rgba(43,138,75,.14); }
+  .diff .d-add::before { content: '+ '; color: #2b8a4b; }
+  .diff .d-rem { background: rgba(181,86,44,.14); text-decoration: line-through; text-decoration-color: rgba(181,86,44,.5); }
+  .diff .d-rem::before { content: '− '; color: var(--warn); }
+  .diff .d-same { color: var(--muted); }
+  .diff .d-same::before { content: '  '; }
+  .diff .d-gap { color: var(--muted); text-align: center; font-style: italic; }
+  .v-empty { color: var(--muted); padding: 16px 12px; font-size: 14px; }
+
+  /* Markdown */
+  .md { max-width: 780px; line-height: 1.65; }
+  .md h1, .md h2, .md h3 { line-height: 1.25; margin: 1.3em 0 .5em; }
+  .md h1 { font-size: 1.8em; border-bottom: 1px solid var(--line); padding-bottom: .25em; }
+  .md h2 { font-size: 1.4em; }
+  .md h3 { font-size: 1.15em; }
+  .md > :first-child { margin-top: 0; }
+  .md code { background: var(--code); padding: .1em .35em; border-radius: 4px; font: .9em ui-monospace, Consolas, monospace; }
+  .md pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow: auto; }
+  .md pre code { background: none; padding: 0; }
+  .md blockquote { margin: 1em 0; padding: .2em 1em; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
+  .md table { border-collapse: collapse; margin: 1em 0; }
+  .md th, .md td { border: 1px solid var(--line); padding: 5px 10px; }
+  .md th { background: var(--bg); }
+  .md hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+  .md a { color: var(--accent); }
+  .md img { max-width: 100%; }
+  .md mark { background: #fbe38a; color: #1f2328; padding: 0 .15em; border-radius: 3px; }
+  .md li.task { list-style: none; margin-left: -1.3em; }
+  .md li.task input { margin-right: 6px; }
+  .md .card-line { display: flex; gap: 8px; padding: 6px 10px; border: 1px dashed var(--accent); border-radius: 8px; margin: 6px 0; background: var(--accent-soft); }
+  .md .card-line b { color: var(--accent); }
+  .md .toc { font-size: 14px; }
+
+  /* Flashcards */
+  #view-cards, #view-stats { flex-direction: column; align-items: center; overflow: auto; padding: 24px; }
+  .cards-head { display: flex; gap: 8px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; justify-content: center; }
+  .flash { width: min(640px, 100%); min-height: 260px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 28px; display: flex; flex-direction: column; justify-content: center; gap: 16px; text-align: center; }
+  .flash .q { font-size: 21px; font-weight: 600; }
+  .flash .a { font-size: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+  .flash .src { font-size: 12px; color: var(--muted); }
+  .grade { display: flex; gap: 8px; margin-top: 16px; justify-content: center; flex-wrap: wrap; }
+  .grade .bad { border-color: var(--warn); color: var(--warn); }
+  .hint { color: var(--muted); font-size: 13px; max-width: 640px; text-align: center; margin-top: 18px; }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--panel); }
+
+  /* Stats */
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; width: min(760px, 100%); }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .stat .n { font-size: 26px; font-weight: 700; }
+  .stat .l { color: var(--muted); font-size: 13px; }
+  .heat { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; width: min(760px, 100%); margin-top: 22px; }
+  .heat div { aspect-ratio: 1; border-radius: 3px; background: var(--line); }
+  h2.sec { width: min(760px, 100%); font-size: 15px; margin: 26px 0 8px; }
+  table.subj { width: min(760px, 100%); border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  table.subj td, table.subj th { padding: 7px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+
+  #menuBtn { display: none; }
+  #installBtn { display: none; }
+  body.can-install #installBtn { display: inline-block; }
+  .backdrop { display: none; }
+  @media (max-width: 800px) {
+    header { flex-wrap: wrap; gap: 6px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top)); }
+    header h1 { font-size: 15px; }
+    .tabs { order: 10; width: 100%; }
+    .tabs button { flex: 1; padding: 5px 4px; font-size: 13px; }
+    .pomo .mode { display: none; }
+    #menuBtn { display: inline-block; }
+    main { position: relative; }
+    aside { position: absolute; z-index: 20; top: 0; bottom: 0; left: 0; width: min(300px, 85vw); transform: translateX(-105%); transition: transform .2s; box-shadow: 4px 0 18px rgba(0,0,0,.15); }
+    body.menu-open aside { transform: none; }
+    body.menu-open .backdrop { display: block; position: absolute; inset: 0; background: rgba(0,0,0,.3); z-index: 15; }
+    .panes:not(.mode-edit):not(.mode-read) .preview { display: none; }
+    .panes textarea { padding: 14px; font-size: 15px; }
+    .preview { padding: 14px 16px 60px; }
+    .meta input.subj { width: 120px; }
+    .toolbar { overflow-x: auto; flex-wrap: nowrap; }
+    .toolbar button { flex: none; }
+    #view-cards, #view-stats { padding: 14px; }
+    .flash { padding: 20px; min-height: 220px; }
+    .status { padding-bottom: max(4px, env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 4px 12px; }
+  }
+  @media print {
+    header, aside, .meta, .toolbar, .status, .panes textarea { display: none !important; }
+    .preview { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <button id="menuBtn" title="Anotações">☰</button>
+  <h1>Estudos<span>MD</span></h1>
+  <div class="tabs">
+    <button data-tab="notes" class="active">📝 Anotações</button>
+    <button data-tab="cards">🃏 Flashcards</button>
+    <button data-tab="stats">📊 Progresso</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="pomo" title="Pomodoro: 25 min de foco, 5 de pausa">
+    <span class="mode" id="pomoMode">Foco</span>
+    <span class="time" id="pomoTime">25:00</span>
+    <button id="pomoBtn">▶</button>
+    <button id="pomoReset" title="Reiniciar">↺</button>
+  </div>
+  <button id="installBtn" class="primary" title="Instalar o EstudosMD neste aparelho">⬇ Instalar</button>
+  <button id="themeBtn" title="Tema claro/escuro">🌓</button>
+</header>
+
+<main>
+  <div class="backdrop" id="backdrop"></div>
+  <aside>
+    <div class="side-top">
+      <button class="primary" id="newNote">+ Nova anotação</button>
+      <div class="row">
+        <input id="search" placeholder="Buscar… (Ctrl+K)">
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="side-bottom">
+      <button id="exportMd" title="Baixar a anotação atual como .md">⬇ .md</button>
+      <button id="importMd" title="Abrir arquivos .md">⬆ Importar</button>
+      <button id="backup" title="Backup de tudo em JSON">💾 Backup</button>
+      <button id="restore" title="Restaurar backup JSON">♻ Restaurar</button>
+      <input type="file" id="fileMd" accept=".md,.markdown,.txt" multiple hidden>
+      <input type="file" id="fileJson" accept=".json" hidden>
+    </div>
+  </aside>
+
+  <section class="view active" id="view-notes">
+    <div class="meta">
+      <input class="title" id="title" placeholder="Título da anotação">
+      <input class="subj" id="subject" list="subjects" placeholder="Matéria">
+      <datalist id="subjects"></datalist>
+      <select id="viewMode" title="Modo de visualização">
+        <option value="split">Dividido</option>
+        <option value="edit">Só editor</option>
+        <option value="read">Só leitura</option>
+      </select>
+      <button id="versionsBtn" title="Histórico de versões (Ctrl+S salva uma versão)">🕘 Versões</button>
+      <button id="delNote" title="Excluir anotação">🗑</button>
+    </div>
+    <div class="toolbar" id="toolbar">
+      <button data-md="h1" title="Título">H1</button>
+      <button data-md="h2" title="Subtítulo">H2</button>
+      <button data-md="bold" title="Negrito (Ctrl+B)"><b>B</b></button>
+      <button data-md="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
+      <button data-md="mark" title="Destacar">==Marca==</button>
+      <span class="sep"></span>
+      <button data-md="ul" title="Lista">• Lista</button>
+      <button data-md="task" title="Tarefa">☐ Tarefa</button>
+      <button data-md="quote" title="Citação">❝</button>
+      <button data-md="code" title="Código">&lt;/&gt;</button>
+      <button data-md="table" title="Tabela">▦ Tabela</button>
+      <span class="sep"></span>
+      <button data-md="card" title="Flashcard: pergunta :: resposta">🃏 Flashcard</button>
+      <button data-md="toc" title="Sumário automático">☰ Sumário</button>
+    </div>
+    <div class="panes" id="panes">
+      <textarea id="editor" spellcheck="true" placeholder="Escreva em Markdown…"></textarea>
+      <div class="preview"><div class="md" id="preview"></div></div>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="versions" id="versions">
+      <div class="v-head">
+        <strong id="vTitle">Versões</strong>
+        <button id="vSave" class="primary" title="Salvar o estado atual como uma versão com nome">+ Salvar versão</button>
+        <button id="vClose" title="Fechar">✕</button>
+      </div>
+      <div class="v-list" id="vList"></div>
+      <div class="v-actions" id="vActions"></div>
+      <div class="v-body" id="vBody"></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-cards">
+    <div class="cards-head">
+      <label>Matéria: <select id="cardSubject"></select></label>
+      <label><input type="checkbox" id="onlyDue" checked> Só as que estão para revisar</label>
+      <button id="shuffle">🔀 Recomeçar</button>
+    </div>
+    <div id="cardArea"></div>
+    <p class="hint">Crie flashcards em qualquer anotação escrevendo uma linha assim: <code>Pergunta :: Resposta</code>.
+      Atalhos: <kbd>Espaço</kbd> mostra a resposta, <kbd>1</kbd> errei, <kbd>2</kbd> difícil, <kbd>3</kbd> acertei.
+      As revisões seguem repetição espaçada (1, 2, 4, 8, 16, 32 dias).</p>
+  </section>
+
+  <section class="view" id="view-stats"></section>
+</main>
+
+<script>
+/* ================= Armazenamento ================= */
+const KEY = 'estudosmd.v1';
+const store = (() => { try { const t = window.localStorage; t.setItem('__t', '1'); t.removeItem('__t'); return t; } catch { console.warn('Armazenamento local bloqueado: use Backup.'); return { getItem: () => null, setItem: () => {} }; } })();
+const today = () => new Date().toISOString().slice(0, 10);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+const WELCOME = `# Bem-vindo ao EstudosMD 👋
+
+Este é seu caderno de estudos em **Markdown**. Tudo fica salvo automaticamente no seu navegador.
+
+[[toc]]
+
+## Como escrever
+
+- **Negrito** com \`**texto**\`, *itálico* com \`*texto*\`
+- ==Destaque== com \`==texto==\`
+- Listas de tarefas:
+- [x] Criar minha primeira anotação
+- [ ] Revisar os flashcards de hoje
+
+> Dica: organize as anotações por **matéria** no campo ao lado do título.
+
+## Flashcards
+
+Qualquer linha com \`::\` vira um flashcard:
+
+Qual a capital da Austrália? :: Canberra
+Fórmula da área do círculo :: π · r²
+
+Depois, abra a aba **🃏 Flashcards** para revisar.
+
+## Tabelas e código
+
+| Técnica | Para quê |
+|---|---|
+| Pomodoro | Foco em blocos de 25 min |
+| Repetição espaçada | Memorizar por mais tempo |
+
+\`\`\`python
+print("Bons estudos!")
+\`\`\`
+`;
+
+let db = load();
+function load() {
+  try {
+    const d = JSON.parse(store.getItem(KEY));
+    if (d && Array.isArray(d.notes)) return Object.assign({ cards: {}, activity: {}, versions: {}, theme: 'light', current: null, viewMode: 'split' }, d);
+  } catch (e) {}
+  const n = { id: uid(), title: 'Bem-vindo', subject: 'Geral', content: WELCOME, created: Date.now(), updated: Date.now() };
+  return { notes: [n], cards: {}, activity: {}, versions: {}, theme: 'light', current: n.id, viewMode: 'split' };
+}
+let saveTimer;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.setItem(KEY, JSON.stringify(db)), 250); }
+function bump(field, n = 1) {
+  const d = today();
+  db.activity[d] = db.activity[d] || { edits: 0, reviews: 0, pomos: 0 };
+  db.activity[d][field] += n;
+  save();
+}
+
+/* ================= Markdown ================= */
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '');
+
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+  s = esc(s);
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) => `<img alt="${a}" src="${safeUrl(u)}">`)
+       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${t}</a>`)
+       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+       .replace(/__(.+?)__/g, '<strong>$1</strong>')
+       .replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, '$1<em>$2</em>')
+       .replace(/(^|\W)_([^_\s][^_]*?)_(?=\W|$)/g, '$1<em>$2</em>')
+       .replace(/~~(.+?)~~/g, '<del>$1</del>')
+       .replace(/==(.+?)==/g, '<mark>$1</mark>')
+       .replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
+}
+function safeUrl(u) { return /^(https?:|mailto:|#|data:image\/)/i.test(u) || !/^[a-z]+:/i.test(u) ? u.replace(/"/g, '%22') : '#'; }
+
+function markdown(src) {
+  const lines = src.replace(/\r/g, '').split('\n');
+  const out = []; const heads = [];
+  let i = 0;
+  const isBlockStart = l => /^(#{1,6}\s|```|>|\s*[-*+]\s|\s*\d+[.)]\s|\|)/.test(l) || /^(\*\s*){3,}$|^(-\s*){3,}$/.test(l.trim());
+  while (i < lines.length) {
+    let l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    // código
+    if (/^```/.test(l)) {
+      const lang = l.slice(3).trim(); const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      out.push(`<pre><code data-lang="${esc(lang)}">${esc(buf.join('\n'))}</code></pre>`); continue;
+    }
+    // títulos
+    let m = l.match(/^(#{1,6})\s+(.*)$/);
+    if (m) {
+      const lv = m[1].length, txt = m[2].replace(/\s*#+\s*$/, ''); const id = slug(txt);
+      heads.push({ lv, txt, id });
+      out.push(`<h${lv} id="${id}">${inline(txt)}</h${lv}>`); i++; continue;
+    }
+    if (/^(\*\s*){3,}$|^(-\s*){3,}$|^(_\s*){3,}$/.test(l.trim())) { out.push('<hr>'); i++; continue; }
+    if (l.trim() === '[[toc]]') { out.push('\u0001TOC\u0001'); i++; continue; }
+    // citação
+    if (/^>/.test(l)) {
+      const buf = [];
+      while (i < lines.length && /^>/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
+      out.push(`<blockquote>${markdown(buf.join('\n')).html}</blockquote>`); continue;
+    }
+    // tabela
+    if (/^\|/.test(l) && i + 1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      const row = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      const head = row(l); const al = row(lines[i + 1]).map(c => c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : 'left');
+      i += 2; let h = '<table><thead><tr>' + head.map((c, k) => `<th style="text-align:${al[k] || 'left'}">${inline(c)}</th>`).join('') + '</tr></thead><tbody>';
+      while (i < lines.length && /^\|/.test(lines[i])) h += '<tr>' + row(lines[i++]).map((c, k) => `<td style="text-align:${al[k] || 'left'}">${inline(c)}</td>`).join('') + '</tr>';
+      out.push(h + '</tbody></table>'); continue;
+    }
+    // listas
+    if (/^\s*([-*+]|\d+[.)])\s/.test(l)) {
+      const ordered = /^\s*\d/.test(l); const tag = ordered ? 'ol' : 'ul'; let h = `<${tag}>`;
+      while (i < lines.length && /^\s*([-*+]|\d+[.)])\s/.test(lines[i])) {
+        const raw = lines[i];
+        let item = raw.replace(/^\s*([-*+]|\d+[.)])\s+/, '');
+        const indent = raw.match(/^\s*/)[0].length;
+        const t = item.match(/^\[( |x|X)\]\s+(.*)/);
+        const style = indent ? ` style="margin-left:${indent * 0.6}em"` : '';
+        if (t) h += `<li class="task"${style}><input type="checkbox" data-line="${i}" ${t[1] !== ' ' ? 'checked' : ''}>${inline(t[2])}</li>`;
+        else h += `<li${style}>${inline(item)}</li>`;
+        i++;
+      }
+      out.push(h + `</${tag}>`); continue;
+    }
+    // flashcard
+    if (/\s::\s/.test(l)) {
+      const [q, a] = l.split(/\s::\s/);
+      out.push(`<div class="card-line"><b>🃏</b><span>${inline(q)}</span><span>→</span><span>${inline(a)}</span></div>`); i++; continue;
+    }
+    // parágrafo
+    const buf = [l]; i++;
+    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i]) && !/\s::\s/.test(lines[i])) buf.push(lines[i++]);
+    out.push('<p>' + buf.map(inline).join('<br>') + '</p>');
+  }
+  let html = out.join('\n');
+  if (html.includes('\u0001TOC\u0001')) {
+    const toc = heads.filter(h => h.lv > 1 && h.lv < 4).map(h => `<li style="margin-left:${(h.lv - 2) * 1.2}em"><a href="#${h.id}">${inline(h.txt)}</a></li>`).join('');
+    html = html.replace(/\u0001TOC\u0001/g, `<div class="toc"><strong>Sumário</strong><ul>${toc}</ul></div>`);
+  }
+  return { html, heads };
+}
+
+/* ================= Anotações ================= */
+const $ = s => document.querySelector(s);
+const ed = $('#editor'), pv = $('#preview');
+const cur = () => db.notes.find(n => n.id === db.current);
+
+function renderList() {
+  const q = $('#search').value.trim().toLowerCase();
+  const notes = db.notes.filter(n => !q || (n.title + ' ' + n.subject + ' ' + n.content).toLowerCase().includes(q));
+  const groups = {};
+  notes.sort((a, b) => b.updated - a.updated).forEach(n => (groups[n.subject || 'Sem matéria'] ||= []).push(n));
+  const list = $('#list'); list.innerHTML = '';
+  Object.keys(groups).sort((a, b) => a.localeCompare(b, 'pt')).forEach(s => {
+    const h = document.createElement('div'); h.className = 'subject';
+    h.innerHTML = `<span>${esc(s)}</span><span>${groups[s].length}</span>`; list.appendChild(h);
+    groups[s].forEach(n => {
+      const d = document.createElement('div'); d.className = 'note-item' + (n.id === db.current ? ' active' : '');
+      d.innerHTML = `<div class="t">${esc(n.title || 'Sem título')}</div><div class="d">${new Date(n.updated).toLocaleDateString('pt-BR')}</div>`;
+      d.onclick = () => openNote(n.id); list.appendChild(d);
+    });
+  });
+  if (!notes.length) list.innerHTML = '<div class="subject">Nada encontrado</div>';
+  $('#subjects').innerHTML = [...new Set(db.notes.map(n => n.subject).filter(Boolean))].map(s => `<option value="${esc(s)}">`).join('');
+}
+
+function openNote(id) {
+  const prev = cur(); if (prev && prev.id !== id) snapshot(prev);
+  db.current = id; const n = cur(); save();
+  if (n && !(db.versions[n.id] || []).length) snapshot(n, 'Versão inicial');
+  const has = !!n;
+  $('#panes').style.display = has ? '' : 'none';
+  if (!has) { renderList(); pv.innerHTML = ''; return; }
+  $('#title').value = n.title; $('#subject').value = n.subject; ed.value = n.content;
+  renderPreview(); renderList(); showTab('notes');
+  if ($('#versions').classList.contains('open')) { vSel = 0; renderVersions(); }
+}
+
+function renderPreview() {
+  const n = cur(); if (!n) return;
+  pv.innerHTML = markdown(n.content).html;
+  const words = (n.content.match(/\S+/g) || []).length;
+  const cards = n.content.split('\n').filter(l => /\s::\s/.test(l)).length;
+  const tasks = (n.content.match(/^\s*[-*+]\s\[[ xX]\]/gm) || []).length;
+  const done = (n.content.match(/^\s*[-*+]\s\[[xX]\]/gm) || []).length;
+  $('#status').innerHTML = `<span>${words} palavras</span><span>~${Math.max(1, Math.round(words / 200))} min de leitura</span><span>${cards} flashcards</span>` +
+    (tasks ? `<span>tarefas: ${done}/${tasks}</span>` : '') + `<span>salvo automaticamente</span>`;
+}
+
+let editCount = 0;
+function changed() {
+  const n = cur(); if (!n) return;
+  n.content = ed.value; n.updated = Date.now();
+  renderPreview(); save();
+  if (++editCount % 40 === 0) bump('edits');
+  const vs = db.versions[n.id] || [];
+  if (!vs.length || Date.now() - vs[vs.length - 1].t > AUTO_EVERY) snapshot(n);
+  if ($('#versions').classList.contains('open')) renderVersionsSoon();
+}
+ed.addEventListener('input', changed);
+$('#title').addEventListener('input', e => { const n = cur(); if (n) { n.title = e.target.value; n.updated = Date.now(); save(); renderList(); } });
+$('#subject').addEventListener('change', e => { const n = cur(); if (n) { n.subject = e.target.value.trim(); save(); renderList(); } });
+$('#search').addEventListener('input', renderList);
+
+// marcar tarefas direto na prévia
+pv.addEventListener('change', e => {
+  if (!e.target.matches('input[type=checkbox][data-line]')) return;
+  const ln = +e.target.dataset.line; const ls = ed.value.split('\n');
+  ls[ln] = ls[ln].replace(/\[( |x|X)\]/, e.target.checked ? '[x]' : '[ ]');
+  ed.value = ls.join('\n'); changed();
+});
+pv.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]'); if (!a) return;
+  e.preventDefault(); const t = pv.querySelector(a.getAttribute('href')); if (t) t.scrollIntoView({ behavior: 'smooth' });
+});
+
+$('#newNote').onclick = () => {
+  const c = cur();
+  const n = { id: uid(), title: '', subject: c ? c.subject : '', content: '# \n\n', created: Date.now(), updated: Date.now() };
+  db.notes.push(n); openNote(n.id); $('#title').focus();
+};
+$('#delNote').onclick = () => {
+  const n = cur(); if (!n) return;
+  if (!confirm(`Excluir "${n.title || 'Sem título'}"? Isso não pode ser desfeito.`)) return;
+  db.notes = db.notes.filter(x => x.id !== n.id); delete db.versions[n.id]; closeVersions();
+  openNote(db.notes[0] ? db.notes.sort((a, b) => b.updated - a.updated)[0].id : null);
+};
+
+// Barra de ferramentas
+function wrap(before, after = before, ph = 'texto') {
+  const s = ed.selectionStart, e = ed.selectionEnd, sel = ed.value.slice(s, e) || ph;
+  ed.setRangeText(before + sel + after, s, e, 'end');
+  ed.selectionStart = s + before.length; ed.selectionEnd = s + before.length + sel.length;
+  ed.focus(); changed();
+}
+function linePrefix(p) {
+  const s = ed.selectionStart, e = ed.selectionEnd;
+  const ls = ed.value.lastIndexOf('\n', s - 1) + 1;
+  const block = ed.value.slice(ls, e);
+  const nb = block.split('\n').map(l => p + l).join('\n');
+  ed.setRangeText(nb, ls, e, 'end'); ed.focus(); changed();
+}
+function insertBlock(t) {
+  const s = ed.selectionStart; const pre = s && ed.value[s - 1] !== '\n' ? '\n\n' : '';
+  ed.setRangeText(pre + t, s, ed.selectionEnd, 'end'); ed.focus(); changed();
+}
+const actions = {
+  h1: () => linePrefix('# '), h2: () => linePrefix('## '),
+  bold: () => wrap('**'), italic: () => wrap('*'), mark: () => wrap('=='),
+  ul: () => linePrefix('- '), task: () => linePrefix('- [ ] '), quote: () => linePrefix('> '),
+  code: () => ed.value.slice(ed.selectionStart, ed.selectionEnd).includes('\n') ? wrap('```\n', '\n```', '') : wrap('`', '`', 'código'),
+  table: () => insertBlock('| Coluna 1 | Coluna 2 |\n|---|---|\n| | |\n'),
+  card: () => insertBlock('Pergunta :: Resposta\n'),
+  toc: () => insertBlock('[[toc]]\n'),
+};
+$('#toolbar').addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (b) actions[b.dataset.md](); });
+ed.addEventListener('keydown', e => {
+  if (e.key === 'Tab') { e.preventDefault(); ed.setRangeText('  ', ed.selectionStart, ed.selectionEnd, 'end'); changed(); }
+  if (e.ctrlKey && e.key.toLowerCase() === 'b') { e.preventDefault(); actions.bold(); }
+  if (e.ctrlKey && e.key.toLowerCase() === 'i') { e.preventDefault(); actions.italic(); }
+  // continuar listas ao apertar Enter
+  if (e.key === 'Enter' && !e.shiftKey) {
+    const s = ed.selectionStart; const ls = ed.value.lastIndexOf('\n', s - 1) + 1; const line = ed.value.slice(ls, s);
+    const m = line.match(/^(\s*)([-*+] \[[ xX]\] |[-*+] |(\d+)([.)]) )(.*)$/);
+    if (m) {
+      e.preventDefault();
+      if (!m[5].trim()) { ed.setRangeText('', ls, s, 'end'); changed(); return; }
+      let next = m[2].replace(/\[[xX]\]/, '[ ]'); if (m[3]) next = (+m[3] + 1) + m[4] + ' ';
+      ed.setRangeText('\n' + m[1] + next, s, ed.selectionEnd, 'end'); changed();
+    }
+  }
+});
+// rolagem sincronizada
+ed.addEventListener('scroll', () => { const p = pv.parentElement; p.scrollTop = ed.scrollTop / Math.max(1, ed.scrollHeight - ed.clientHeight) * (p.scrollHeight - p.clientHeight); });
+
+$('#viewMode').onchange = e => { db.viewMode = e.target.value; applyViewMode(); save(); };
+function applyViewMode() { $('#panes').className = 'panes mode-' + db.viewMode; $('#viewMode').value = db.viewMode; }
+
+/* ================= Versões ================= */
+const AUTO_EVERY = 5 * 60 * 1000, MAX_AUTO = 40;
+let vSel = 0, vMode = 'diff', vTimer;
+
+function snapshot(n, label = '') {
+  const vs = db.versions[n.id] ||= [];
+  const last = vs[vs.length - 1];
+  if (last && last.content === n.content && last.title === n.title) {
+    if (label && !last.label) { last.label = label; save(); }
+    return false;
+  }
+  vs.push({ t: Date.now(), title: n.title, content: n.content, label });
+  // limita as automáticas, preservando as que têm nome
+  let autos = vs.filter(v => !v.label).length;
+  for (let k = 0; autos > MAX_AUTO && k < vs.length; ) { if (!vs[k].label) { vs.splice(k, 1); autos--; } else k++; }
+  save(); return true;
+}
+
+// diff por linhas (LCS)
+function diffLines(a, b) {
+  const A = a.split('\n'), B = b.split('\n');
+  let s = 0; while (s < A.length && s < B.length && A[s] === B[s]) s++;
+  let e = 0; while (e < A.length - s && e < B.length - s && A[A.length - 1 - e] === B[B.length - 1 - e]) e++;
+  const a2 = A.slice(s, A.length - e), b2 = B.slice(s, B.length - e);
+  const out = A.slice(0, s).map(x => ['=', x]);
+  if (a2.length * b2.length > 4e6) { a2.forEach(x => out.push(['-', x])); b2.forEach(x => out.push(['+', x])); }
+  else {
+    const m = a2.length, n = b2.length, L = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+    for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = a2[i] === b2[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    let i = 0, j = 0;
+    while (i < m && j < n) { if (a2[i] === b2[j]) { out.push(['=', a2[i]]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) out.push(['-', a2[i++]]); else out.push(['+', b2[j++]]); }
+    while (i < m) out.push(['-', a2[i++]]); while (j < n) out.push(['+', b2[j++]]);
+  }
+  A.slice(A.length - e).forEach(x => out.push(['=', x]));
+  return out;
+}
+const countDelta = d => d.reduce((r, [k]) => (k === '+' ? r.add++ : k === '-' ? r.rem++ : 0, r), { add: 0, rem: 0 });
+
+function whenText(t) {
+  const d = new Date(t), diff = (Date.now() - t) / 1000;
+  const rel = diff < 60 ? 'agora há pouco' : diff < 3600 ? `há ${Math.floor(diff / 60)} min` : diff < 86400 ? `há ${Math.floor(diff / 3600)} h` : diff < 86400 * 7 ? `há ${Math.floor(diff / 86400)} dia(s)` : '';
+  return `${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` + (rel ? ` · ${rel}` : '');
+}
+
+function openVersions() { const n = cur(); if (!n) return; snapshot(n); vSel = 0; $('#versions').classList.add('open'); renderVersions(); }
+function closeVersions() { $('#versions').classList.remove('open'); }
+function renderVersionsSoon() { clearTimeout(vTimer); vTimer = setTimeout(renderVersions, 400); }
+
+function renderVersions() {
+  const n = cur(); if (!n) return closeVersions();
+  const vs = (db.versions[n.id] || []).slice().reverse(); // mais recente primeiro
+  $('#vTitle').textContent = `Versões · ${n.title || 'Sem título'}`;
+  if (!vs.length) { $('#vList').innerHTML = '<div class="v-empty">Nenhuma versão ainda.</div>'; $('#vActions').innerHTML = $('#vBody').innerHTML = ''; return; }
+  vSel = Math.min(vSel, vs.length - 1);
+  $('#vList').innerHTML = vs.map((v, k) => {
+    const c = countDelta(diffLines(v.content, n.content));
+    const same = !c.add && !c.rem && v.title === n.title;
+    return `<div class="v-item${k === vSel ? ' active' : ''}" data-k="${k}">
+      <span class="when">${whenText(v.t)}${v.label ? `<span class="lbl">🏷 ${esc(v.label)}</span>` : ''}</span>
+      <span class="delta">${same ? '<span style="color:var(--muted)">= atual</span>' : `<span class="add">+${c.add}</span> <span class="rem">−${c.rem}</span>`}</span></div>`;
+  }).join('');
+  const v = vs[vSel];
+  $('#vActions').innerHTML = `
+    <span class="seg"><button data-va="diff" class="${vMode === 'diff' ? 'on' : ''}">Diferenças</button><button data-va="view" class="${vMode === 'view' ? 'on' : ''}">Ver versão</button></span>
+    <span class="spacer"></span>
+    <button data-va="restore" class="primary" title="Voltar a anotação para esta versão">↩ Restaurar</button>
+    <button data-va="label" title="Dar um nome a esta versão">🏷</button>
+    <button data-va="del" title="Apagar esta versão">🗑</button>`;
+  if (vMode === 'view') {
+    $('#vBody').innerHTML = `<div class="md">${markdown(v.content).html}</div>`;
+  } else {
+    const d = diffLines(v.content, n.content);
+    if (!d.some(([k]) => k !== '=')) { $('#vBody').innerHTML = '<div class="v-empty">Esta versão é igual ao texto atual' + (v.title !== n.title ? ` (só o título era “${esc(v.title)}”)` : '') + '.</div>'; return; }
+    // mostra só o contexto em volta das mudanças
+    const keep = d.map((x, k) => x[0] !== '=' || d.slice(Math.max(0, k - 2), k + 3).some(y => y[0] !== '='));
+    let h = '<div class="v-empty" style="padding:0 0 8px">Comparando esta versão com o texto atual: <span class="add">+ adicionado depois</span>, <span class="rem">− removido depois</span></div><div class="diff">', gap = false;
+    d.forEach(([k, line], i) => {
+      if (!keep[i]) { if (!gap) h += '<div class="d-gap">⋯</div>'; gap = true; return; }
+      gap = false; h += `<div class="${k === '+' ? 'd-add' : k === '-' ? 'd-rem' : 'd-same'}">${esc(line) || ' '}</div>`;
+    });
+    $('#vBody').innerHTML = h + '</div>';
+  }
+}
+
+$('#versionsBtn').onclick = () => $('#versions').classList.contains('open') ? closeVersions() : openVersions();
+$('#vClose').onclick = closeVersions;
+$('#vSave').onclick = () => {
+  const n = cur(); if (!n) return;
+  const label = prompt('Nome para esta versão (ex.: "antes da prova", "resumo cap. 3"):', '');
+  if (label === null) return;
+  snapshot(n, label.trim() || 'Salva manualmente'); vSel = 0; renderVersions();
+};
+$('#vList').addEventListener('click', e => { const it = e.target.closest('.v-item'); if (it) { vSel = +it.dataset.k; renderVersions(); } });
+$('#vActions').addEventListener('click', e => {
+  const b = e.target.closest('[data-va]'); if (!b) return;
+  const n = cur(), list = db.versions[n.id], idx = list.length - 1 - vSel, v = list[idx];
+  const a = b.dataset.va;
+  if (a === 'diff' || a === 'view') { vMode = a; renderVersions(); }
+  else if (a === 'restore') {
+    if (!confirm(`Restaurar a versão de ${whenText(v.t)}?\nO texto atual será guardado como uma versão antes, então nada se perde.`)) return;
+    snapshot(n, 'Antes de restaurar');
+    n.content = v.content; n.title = v.title; n.updated = Date.now();
+    ed.value = n.content; $('#title').value = n.title;
+    renderPreview(); renderList(); save(); vSel = 0; renderVersions();
+  } else if (a === 'label') {
+    const l = prompt('Nome da versão:', v.label || ''); if (l === null) return;
+    v.label = l.trim(); save(); renderVersions();
+  } else if (a === 'del') {
+    if (!confirm('Apagar esta versão do histórico?')) return;
+    list.splice(idx, 1); save(); renderVersions();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key.toLowerCase() === 's') {
+    e.preventDefault(); const n = cur(); if (!n) return;
+    snapshot(n, 'Salva manualmente');
+    const st = $('#status'); const tip = document.createElement('span'); tip.textContent = '✔ versão salva'; tip.style.color = 'var(--accent)';
+    st.appendChild(tip); setTimeout(() => tip.remove(), 1800);
+    if ($('#versions').classList.contains('open')) { vSel = 0; renderVersions(); }
+  }
+  if (e.key === 'Escape') closeVersions();
+});
+
+/* ================= Importar / exportar ================= */
+function download(name, text, type = 'text/markdown') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('#exportMd').onclick = () => { const n = cur(); if (n) download((slug(n.title) || 'anotacao') + '.md', n.content); };
+$('#importMd').onclick = () => $('#fileMd').click();
+$('#fileMd').onchange = async e => {
+  let last;
+  for (const f of e.target.files) {
+    const text = await f.text(); const h = text.match(/^#\s+(.+)$/m);
+    last = { id: uid(), title: h ? h[1] : f.name.replace(/\.\w+$/, ''), subject: (cur() || {}).subject || 'Importadas', content: text, created: Date.now(), updated: Date.now() };
+    db.notes.push(last);
+  }
+  e.target.value = ''; if (last) openNote(last.id);
+};
+$('#backup').onclick = () => download(`estudosmd-backup-${today()}.json`, JSON.stringify(db, null, 2), 'application/json');
+$('#restore').onclick = () => $('#fileJson').click();
+$('#fileJson').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!Array.isArray(d.notes)) throw 0;
+    if (!confirm(`Restaurar ${d.notes.length} anotações? As anotações atuais serão substituídas.`)) return;
+    db = Object.assign({ cards: {}, activity: {}, versions: {} }, d); closeVersions(); save(); applyTheme(); applyViewMode(); openNote(db.current || (db.notes[0] || {}).id);
+  } catch { alert('Arquivo de backup inválido.'); }
+};
+
+/* ================= Flashcards (repetição espaçada) ================= */
+const INTERVALS = [0, 1, 2, 4, 8, 16, 32];
+function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return 'c' + (h >>> 0).toString(36); }
+function allCards() {
+  const r = [];
+  db.notes.forEach(n => n.content.split('\n').forEach(l => {
+    if (!/\s::\s/.test(l) || /^\s*(```|\|)/.test(l)) return;
+    const [q, ...a] = l.split(/\s::\s/);
+    const qq = q.replace(/^\s*([-*+]|\d+[.)])\s+/, '').trim();
+    if (!qq) return;
+    const id = hash(qq + '|' + a.join(' :: ').trim());
+    r.push({ id, q: qq, a: a.join(' :: ').trim(), subject: n.subject || 'Sem matéria', note: n.title, state: db.cards[id] || { box: 0, due: today() } });
+  }));
+  return r;
+}
+let queue = [], showing = false;
+function buildQueue() {
+  const subj = $('#cardSubject').value, onlyDue = $('#onlyDue').checked, t = today();
+  queue = allCards().filter(c => (subj === '*' || c.subject === subj) && (!onlyDue || c.state.due <= t));
+  queue.sort(() => Math.random() - .5); showing = false; renderCard();
+}
+function renderCardSubjects() {
+  const subs = [...new Set(allCards().map(c => c.subject))].sort();
+  const v = $('#cardSubject').value;
+  $('#cardSubject').innerHTML = '<option value="*">Todas</option>' + subs.map(s => `<option>${esc(s)}</option>`).join('');
+  if (subs.includes(v)) $('#cardSubject').value = v;
+}
+function renderCard() {
+  const area = $('#cardArea');
+  if (!queue.length) {
+    const total = allCards().length;
+    area.innerHTML = `<div class="flash"><div class="q">${total ? '🎉 Nenhum card para revisar agora!' : 'Você ainda não tem flashcards.'}</div>
+      <div class="src">${total ? 'Volte amanhã ou desmarque “Só as que estão para revisar”.' : 'Escreva <code>Pergunta :: Resposta</code> em uma anotação.'}</div></div>`;
+    return;
+  }
+  const c = queue[0];
+  area.innerHTML = `<div class="flash"><div class="src">${esc(c.subject)} · ${esc(c.note || '')} · faltam ${queue.length}</div>
+    <div class="q">${inline(c.q)}</div>${showing ? `<div class="a">${inline(c.a)}</div>` : ''}</div>
+    <div class="grade">${showing
+      ? '<button class="bad" data-g="0">1 · Errei</button><button data-g="1">2 · Difícil</button><button class="primary" data-g="2">3 · Acertei</button>'
+      : '<button class="primary" data-g="show">Mostrar resposta (Espaço)</button>'}</div>`;
+}
+function grade(g) {
+  const c = queue.shift(); let box = c.state.box;
+  box = g === 0 ? 0 : g === 1 ? Math.max(1, box) : Math.min(INTERVALS.length - 1, box + 1);
+  const d = new Date(); d.setDate(d.getDate() + INTERVALS[box]);
+  db.cards[c.id] = { box, due: d.toISOString().slice(0, 10), last: today() };
+  if (g === 0) queue.push(Object.assign(c, { state: db.cards[c.id] })); // errou: revê de novo nesta sessão
+  bump('reviews'); showing = false; renderCard();
+}
+$('#cardArea').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]'); if (!b) return;
+  if (b.dataset.g === 'show') { showing = true; renderCard(); } else grade(+b.dataset.g);
+});
+$('#cardSubject').onchange = buildQueue; $('#onlyDue').onchange = buildQueue; $('#shuffle').onclick = buildQueue;
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); showTab('notes'); $('#search').focus(); }
+  if (!$('#view-cards').classList.contains('active') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (!queue.length) return;
+  if (e.code === 'Space') { e.preventDefault(); showing = true; renderCard(); }
+  else if (showing && ['1', '2', '3'].includes(e.key)) grade(+e.key - 1);
+});
+
+/* ================= Progresso ================= */
+function renderStats() {
+  const cards = allCards(), t = today();
+  const due = cards.filter(c => c.state.due <= t).length;
+  const mastered = cards.filter(c => c.state.box >= 4).length;
+  const words = db.notes.reduce((s, n) => s + (n.content.match(/\S+/g) || []).length, 0);
+  let streak = 0; const d = new Date();
+  if (!db.activity[t]) d.setDate(d.getDate() - 1);
+  while (true) { const k = d.toISOString().slice(0, 10); const a = db.activity[k]; if (a && (a.edits + a.reviews + a.pomos) > 0) { streak++; d.setDate(d.getDate() - 1); } else break; }
+  const pomos = Object.values(db.activity).reduce((s, a) => s + a.pomos, 0);
+  let heat = '';
+  for (let k = 104; k >= 0; k--) {
+    const x = new Date(); x.setDate(x.getDate() - k); const a = db.activity[x.toISOString().slice(0, 10)];
+    const v = a ? a.edits + a.reviews + a.pomos * 3 : 0; const op = v ? Math.min(1, .25 + v / 30) : 0;
+    heat += `<div title="${x.toLocaleDateString('pt-BR')}: ${v} atividades" style="${v ? `background:var(--accent);opacity:${op}` : ''}"></div>`;
+  }
+  const bySub = {};
+  db.notes.forEach(n => { const s = n.subject || 'Sem matéria'; (bySub[s] ||= { notes: 0, cards: 0, mastered: 0 }).notes++; });
+  cards.forEach(c => { const s = bySub[c.subject] ||= { notes: 0, cards: 0, mastered: 0 }; s.cards++; if (c.state.box >= 4) s.mastered++; });
+  $('#view-stats').innerHTML = `
+    <div class="stat-grid">
+      <div class="stat"><div class="n">🔥 ${streak}</div><div class="l">dias seguidos estudando</div></div>
+      <div class="stat"><div class="n">${db.notes.length}</div><div class="l">anotações · ${words.toLocaleString('pt-BR')} palavras</div></div>
+      <div class="stat"><div class="n">${cards.length}</div><div class="l">flashcards · ${due} para revisar</div></div>
+      <div class="stat"><div class="n">${mastered}</div><div class="l">cards dominados (intervalo ≥ 8 dias)</div></div>
+      <div class="stat"><div class="n">🍅 ${pomos}</div><div class="l">pomodoros concluídos</div></div>
+    </div>
+    <h2 class="sec">Atividade nas últimas 15 semanas</h2>
+    <div class="heat">${heat}</div>
+    <h2 class="sec">Por matéria</h2>
+    <table class="subj"><tr><th>Matéria</th><th>Anotações</th><th>Flashcards</th><th>Dominados</th></tr>
+      ${Object.entries(bySub).sort().map(([s, v]) => `<tr><td>${esc(s)}</td><td>${v.notes}</td><td>${v.cards}</td><td>${v.cards ? Math.round(v.mastered / v.cards * 100) + '%' : '—'}</td></tr>`).join('')}
+    </table>`;
+}
+
+/* ================= Abas, tema, pomodoro ================= */
+function showTab(t) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + t));
+  if (t === 'cards') { renderCardSubjects(); buildQueue(); }
+  if (t === 'stats') renderStats();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+function applyTheme() { document.body.classList.toggle('dark', db.theme === 'dark'); }
+$('#themeBtn').onclick = () => { db.theme = db.theme === 'dark' ? 'light' : 'dark'; applyTheme(); save(); };
+
+const POMO = { focus: 25 * 60, break: 5 * 60 };
+let pMode = 'focus', pLeft = POMO.focus, pTimer = null, pEnd = 0;
+function pomoDraw() {
+  $('#pomoTime').textContent = String(Math.floor(pLeft / 60)).padStart(2, '0') + ':' + String(pLeft % 60).padStart(2, '0');
+  $('#pomoMode').textContent = pMode === 'focus' ? 'Foco' : 'Pausa';
+  $('#pomoBtn').textContent = pTimer ? '⏸' : '▶';
+  document.title = pTimer ? `${$('#pomoTime').textContent} · ${pMode === 'focus' ? 'Foco' : 'Pausa'} — EstudosMD` : 'EstudosMD — anotações de estudo em Markdown';
+}
+function beep() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + 1.2); o.start(); o.stop(c.currentTime + 1.2); } catch {} }
+function pomoTick() {
+  pLeft = Math.max(0, Math.round((pEnd - Date.now()) / 1000));
+  if (pLeft === 0) {
+    beep(); if (pMode === 'focus') bump('pomos');
+    pMode = pMode === 'focus' ? 'break' : 'focus'; pLeft = POMO[pMode]; pEnd = Date.now() + pLeft * 1000;
+    if (window.Notification && Notification.permission === 'granted') new Notification(pMode === 'break' ? 'Hora da pausa! ☕' : 'De volta ao foco! 📚');
+  }
+  pomoDraw();
+}
+$('#pomoBtn').onclick = () => {
+  if (pTimer) { clearInterval(pTimer); pTimer = null; }
+  else { pEnd = Date.now() + pLeft * 1000; pTimer = setInterval(pomoTick, 500); if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); }
+  pomoDraw();
+};
+$('#pomoReset').onclick = () => { clearInterval(pTimer); pTimer = null; pMode = 'focus'; pLeft = POMO.focus; pomoDraw(); };
+
+/* ================= Início ================= */
+applyTheme(); applyViewMode(); pomoDraw();
+openNote(db.current && cur() ? db.current : (db.notes[0] || {}).id);
+function flush() { const n = cur(); if (n) snapshot(n); store.setItem(KEY, JSON.stringify(db)); }
+window.addEventListener('beforeunload', flush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); // celulares nem sempre disparam beforeunload
+
+/* ================= App instalável (PWA) ================= */
+// menu lateral no celular
+$('#menuBtn').onclick = () => document.body.classList.toggle('menu-open');
+$('#backdrop').onclick = () => document.body.classList.remove('menu-open');
+$('#list').addEventListener('click', () => document.body.classList.remove('menu-open'));
+$('#newNote').addEventListener('click', () => document.body.classList.remove('menu-open'));
+
+// botão Instalar (Chrome/Edge no Windows, Linux e Android)
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; document.body.classList.add('can-install'); });
+window.addEventListener('appinstalled', () => { installEvt = null; document.body.classList.remove('can-install'); });
+$('#installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; document.body.classList.remove('can-install'); };
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker não registrado:', err));
+  // pede ao navegador para não apagar as anotações quando faltar espaço
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+}
+
+// abrir arquivos .md com o app instalado (Windows/Linux: "Abrir com → EstudosMD")
+if ('launchQueue' in window) {
+  launchQueue.setConsumer(async params => {
+    let last;
+    for (const h of params.files || []) {
+      const f = await h.getFile(); const text = await f.text(); const t = text.match(/^#\s+(.+)$/m);
+      const same = db.notes.find(n => n.fileName === f.name && n.content === text);
+      last = same || { id: uid(), title: t ? t[1] : f.name.replace(/\.\w+$/, ''), subject: 'Importadas', content: text, fileName: f.name, created: Date.now(), updated: Date.now() };
+      if (!same) db.notes.push(last);
+    }
+    if (last) openNote(last.id);
+  });
+}
+
+// atalhos do ícone do app
+const qs = new URLSearchParams(location.search);
+if (qs.get('aba') === 'cards') showTab('cards');
+if (qs.get('nova')) $('#newNote').click();
+if (qs.has('aba') || qs.has('nova')) history.replaceState(null, '', location.pathname);
+</script>
+</body>
+</html>
